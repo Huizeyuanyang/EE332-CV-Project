@@ -1,23 +1,28 @@
-q"""
-手指取景框：两只手的拇指尖和食指尖围出一个四边形，框内加滤镜，框外保持原样（实时）
-
-每一帧的流程（每一步用的方法）：
-  1. MediaPipe Hand Landmarker：先用手掌检测网络找到手，再用关键点网络回归 21 个关键点
-     取 4 号点（拇指尖）和 8 号点（食指尖），两只手一共 4 个点
-  2. 跨帧跟踪：最近邻匹配 + 指数平滑，短暂丢失时沿用上一帧        （TipTracker）
-  3. 四个点按绕中心的角度排序，连成不交叉的四边形                  （order_quad）
-  4. 四边形 -> 掩模（fillPoly）-> 高斯模糊羽化 -> 框内滤镜、框外原图 （apply_region_filter）
-  5. 滤镜：1 反色，2~4 在 fancy_filters.py 里（黑客风 / 赛博朋克风 / 漫画网点风）
-
-手势：两只手的拇指和食指张开，四个指尖围成一个框（手可以任意方向）。
-
-按键：
-  1~4  切换滤镜
-  d    显示 / 隐藏手部关键点
-  r    开始 / 停止录制，保存到 output/
-  q    退出
 """
-import itertools
+Finger frame: the thumb tips and index fingertips of both hands form a quadrilateral.
+A filter is applied inside the frame and the rest of the image is left unchanged (real time).
+
+Per-frame pipeline (and the method used in each step):
+  1. MediaPipe Hand Landmarker: a palm detection network finds the hands, then a landmark
+     network regresses 21 keypoints per hand. Keypoint 4 (thumb tip) and keypoint 8
+     (index fingertip) are kept, giving 4 points for two hands
+  2. Cross-frame tracking: identity-preserving matching + exponential smoothing,
+     reuse the previous frame during short dropouts                    (TipTracker)
+  3. Connect the four points in a fixed finger order (may self-intersect into a bowtie),
+     or sort them by angle around the centroid for a non-crossing quad (order_quad)
+  4. Quad -> mask (fillPoly) -> Gaussian blur feathering -> filter inside, original outside
+                                                                       (apply_region_filter)
+  5. Filters: 1 invert, 2~4 in fancy_filters.py (hacker / cyberpunk / comic halftone)
+
+Gesture: open the thumb and index finger of both hands so the four fingertips form a frame
+(hands can face any direction).
+
+Keys:
+  1~4  switch filter
+  d    show / hide hand landmarks
+  r    start / stop recording, saved to output/
+  q    quit
+"""
 import os
 import time
 import urllib.request
@@ -31,35 +36,37 @@ from fancy_filters import FANCY_FILTERS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ===========================================================================
-# 设置区：直接改这里，然后点运行
+# Settings: edit these values, then run
 # ===========================================================================
-SOURCE = 0              # 0 = 电脑默认摄像头；也可以写视频路径，例如 "videos/hands.mp4"
-MIRROR = True           # 镜像显示（用摄像头时像照镜子一样）
-FRAME_WIDTH = 640       # 处理分辨率（宽），越小越快
-SMOOTH = 0.5            # 指尖平滑系数 0~1，越大越稳但跟随越慢
-HOLD_FRAMES = 8         # 检测不到时，沿用上一帧结果的最大帧数
-FEATHER = 9             # 框边缘的羽化程度（像素），0 表示硬边
-START_FILTER = 2        # 启动时用哪个滤镜（1~4）
-MIN_CONFIDENCE = 0.5    # MediaPipe 检测 / 跟踪的置信度阈值
+SOURCE = 0              # 0 = default webcam; or a video path, e.g. "videos/hands.mp4"
+MIRROR = True           # mirror the image (feels like a mirror when using a webcam)
+FRAME_WIDTH = 1280       # processing resolution (width); smaller is faster
+SMOOTH = 0.5            # fingertip smoothing factor 0~1; larger is steadier but lags more
+HOLD_FRAMES = 8         # max number of frames to reuse the last result when detection fails
+FEATHER = 9             # feathering of the frame edge (pixels); 0 means a hard edge
+START_FILTER = 2        # filter used at startup (1~4)
+MIN_CONFIDENCE = 0.5    # MediaPipe detection / tracking confidence threshold
+ALLOW_CROSS = True      # True: fixed connection order by finger identity; crossing hands gives a bowtie
+                        # False: sort by angle, always a non-crossing quad (original behavior)
 # ===========================================================================
 
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
              "hand_landmarker/float16/1/hand_landmarker.task")
 MODEL_PATH = os.path.join(HERE, "models", "hand_landmarker.task")
 
-THUMB_TIP, INDEX_TIP = 4, 8     # MediaPipe 手部 21 个关键点里，拇指尖和食指尖的编号
+THUMB_TIP, INDEX_TIP = 4, 8     # indices of the thumb tip and index fingertip among MediaPipe's 21 hand keypoints
 
 
 # ---------------------------------------------------------------------------
-# 1. MediaPipe 手部关键点检测
+# 1. MediaPipe hand landmark detection
 # ---------------------------------------------------------------------------
 def ensure_model():
-    """模型文件不存在时自动下载（约 7.5 MB，只需下载一次）"""
+    """Download the model file if it does not exist (about 7.5 MB, only needed once)"""
     if not os.path.exists(MODEL_PATH):
         os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-        print("正在下载手部关键点模型 ...")
+        print("Downloading hand landmark model ...")
         urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
-        print("下载完成：", MODEL_PATH)
+        print("Download finished:", MODEL_PATH)
 
 
 class HandDetector:
@@ -77,11 +84,11 @@ class HandDetector:
         self.last_ts = -1
 
     def detect(self, frame_bgr):
-        """返回列表，每只手是 21x2 的像素坐标数组（最多两只手）"""
+        """Return a list with one 21x2 array of pixel coordinates per hand (at most two hands)"""
         h, w = frame_bgr.shape[:2]
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-        ts = max(int(time.monotonic() * 1000), self.last_ts + 1)   # VIDEO 模式要求时间戳严格递增
+        ts = max(int(time.monotonic() * 1000), self.last_ts + 1)   # VIDEO mode requires strictly increasing timestamps
         self.last_ts = ts
         result = self.landmarker.detect_for_video(image, ts)
         return [np.array([[p.x * w, p.y * h] for p in hand]) for hand in result.hand_landmarks]
@@ -91,13 +98,15 @@ class HandDetector:
 
 
 def get_tips(hands):
-    """两只手都检测到时，返回 4x2 的指尖坐标（两个拇指尖 + 两个食指尖）；否则返回 None"""
+    """If both hands are detected, return 4x2 fingertip coordinates (two thumb tips + two index tips); otherwise None"""
     if len(hands) < 2:
         return None
-    return np.vstack([[h[THUMB_TIP], h[INDEX_TIP]] for h in hands[:2]])
+    # Fixed order [hand A thumb, hand A index, hand B index, hand B thumb]; hand A is the one further left in the image
+    a, b = sorted(hands[:2], key=lambda h: h[[THUMB_TIP, INDEX_TIP], 0].mean())
+    return np.vstack([[a[THUMB_TIP], a[INDEX_TIP]], [b[INDEX_TIP], b[THUMB_TIP]]])
 
 
-# 手部骨架的连线，只用来画调试画面
+# Hand skeleton connections, only used for drawing the debug view
 HAND_CONNECTIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
                     (5, 9), (9, 10), (10, 11), (11, 12), (9, 13), (13, 14), (14, 15), (15, 16),
                     (13, 17), (0, 17), (17, 18), (18, 19), (19, 20)]
@@ -114,7 +123,7 @@ def draw_hands(img, hands):
 
 
 # ---------------------------------------------------------------------------
-# 2. 跨帧跟踪
+# 2. Cross-frame tracking
 # ---------------------------------------------------------------------------
 class TipTracker:
     def __init__(self, smooth, hold):
@@ -136,26 +145,38 @@ class TipTracker:
             self.pts = det
             return self.pts
 
-        # 4 个点只有 24 种对应方式，直接枚举，选总距离最小的
-        best = min(itertools.permutations(range(4)),
+        # Thumb / index identity comes from MediaPipe and must not be swapped; only the order
+        # of the two hands can change, so compare just "no swap" and "swap hands" and pick
+        # the one with the smaller total distance
+        # (this keeps point identity stable across frames, so the connection order stays
+        #  the same when the hands cross, which is what produces the bowtie)
+        best = min([(0, 1, 2, 3), (3, 2, 1, 0)],
                    key=lambda p: np.linalg.norm(self.pts - det[list(p)], axis=1).sum())
         det = det[list(best)]
         if np.linalg.norm(self.pts - det, axis=1).mean() > 0.25 * diag:
-            self.pts = det                       # 跳得太远，认为是重新出现，直接重置
+            self.pts = det                       # jumped too far: treat as a re-appearance and reset
         else:
             self.pts = self.smooth * self.pts + (1 - self.smooth) * det
         return self.pts
 
 
 def order_quad(pts):
-    """四个点按绕中心的角度排序，保证连成不交叉的四边形"""
+    """Decide the order in which the four points are connected
+
+    ALLOW_CROSS=True: connect by finger identity, thumb A -> index A -> index B -> thumb B -> back to thumb A.
+      When the hands are symmetric (e.g. both thumbs below, both index fingers above) this is a normal quad;
+      when the hands cross / flip, two edges intersect and it becomes a bowtie (two opposite triangles).
+    ALLOW_CROSS=False: sort by angle around the centroid, guaranteeing a non-crossing quad.
+    """
+    if ALLOW_CROSS:
+        return pts
     c = pts.mean(axis=0)
     ang = np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0])
     return pts[np.argsort(ang)]
 
 
 # ---------------------------------------------------------------------------
-# 3. 滤镜和区域合成
+# 3. Filters and region compositing
 # ---------------------------------------------------------------------------
 def f_invert(img):
     return 255 - img
@@ -164,11 +185,20 @@ def f_invert(img):
 
 
 
-def apply_region_filter(frame, quad, filt, feather):
-    """只在四边形区域里加滤镜，框外保持原样"""
+def apply_region_filter(frame, quad, filt, feather, min_area=0):
+    """Apply the filter only inside the quad, leaving the outside unchanged.
+
+    quad may be self-intersecting (a bowtie); fillPoly fills both triangles.
+    Returns (result image, whether the filter was applied). No filter is applied
+    when fewer than min_area pixels are filled.
+    """
     H, W = frame.shape[:2]
     mask = np.zeros((H, W), np.uint8)
     cv2.fillPoly(mask, [np.round(quad).astype(np.int32)], 255)
+    # Area is the actual number of filled pixels: for a bowtie, contourArea's two triangles
+    # cancel out (positive and negative) to nearly 0, so it cannot be used
+    if cv2.countNonZero(mask) < min_area:
+        return frame, False
     if feather > 0:
         mask = cv2.GaussianBlur(mask, (0, 0), feather / 2)
 
@@ -177,22 +207,22 @@ def apply_region_filter(frame, quad, filt, feather):
     x0, y0 = max(0, x - pad), max(0, y - pad)
     x1, y1 = min(W, x + w + pad), min(H, y + h + pad)
     if x1 - x0 < 4 or y1 - y0 < 4:
-        return frame
+        return frame, False
 
     roi = frame[y0:y1, x0:x1]
-    styled = filt(roi)                               # 只对外接矩形做滤镜，省时间
+    styled = filt(roi)                               # only filter the bounding rectangle to save time
     a = mask[y0:y1, x0:x1, None].astype(np.float32) / 255.0
     out = frame.copy()
     out[y0:y1, x0:x1] = (a * styled + (1 - a) * roi).astype(np.uint8)
-    return out
+    return out, True
 
 
-# 按键 1~4：反色、黑客风、赛博朋克风、漫画网点风
+# Keys 1~4: invert, hacker, cyberpunk, comic halftone
 FILTERS = {i + 1: f for i, f in enumerate([("Invert", f_invert), *FANCY_FILTERS.values()])}
 
 
 # ---------------------------------------------------------------------------
-# 4. 每一帧的完整处理
+# 4. Full per-frame processing
 # ---------------------------------------------------------------------------
 class HandFrameMP:
     def __init__(self, detector=None):
@@ -207,8 +237,8 @@ class HandFrameMP:
         out, quad = frame, None
         if pts is not None:
             quad = order_quad(pts)
-            if cv2.contourArea(quad.astype(np.float32)) > 0.005 * H * W:
-                out = apply_region_filter(frame, quad, filt, FEATHER)
+            out, ok = apply_region_filter(frame, quad, filt, FEATHER, min_area=0.005 * H * W)
+            if ok:
                 cv2.polylines(out, [np.round(quad).astype(np.int32)], True, (255, 255, 255), 1, cv2.LINE_AA)
             else:
                 quad = None
@@ -216,7 +246,7 @@ class HandFrameMP:
 
 
 # ---------------------------------------------------------------------------
-# 5. 主循环
+# 5. Main loop
 # ---------------------------------------------------------------------------
 def main():
     src = SOURCE
@@ -224,7 +254,7 @@ def main():
         src = os.path.join(HERE, src)
     cap = cv2.VideoCapture(src)
     if not cap.isOpened():
-        raise RuntimeError(f"打不开输入：{SOURCE}（摄像头被占用，或者视频路径不对）")
+        raise RuntimeError(f"Cannot open input: {SOURCE} (camera is busy, or the video path is wrong)")
 
     proc = HandFrameMP()
     filter_id = START_FILTER
@@ -256,7 +286,7 @@ def main():
         cv2.putText(hud, f"{name}  |  {status}  |  {fps:.0f} FPS", (10, 25),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
         if writer is not None:
-            writer.write(out)                      # 录制的视频里不带关键点和文字
+            writer.write(out)                      # the recorded video has no landmarks or text
             cv2.circle(hud, (W - 20, 20), 8, (0, 0, 255), -1)
         cv2.imshow("Hand Region Filter (MediaPipe)", hud)
 
@@ -272,11 +302,11 @@ def main():
                 os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
                 path = os.path.join(HERE, "output", time.strftime("rec_mp_%Y%m%d_%H%M%S.mp4"))
                 writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), 20, (W, H))
-                print("开始录制：", path)
+                print("Recording started:", path)
             else:
                 writer.release()
                 writer = None
-                print("录制已保存")
+                print("Recording saved")
 
     if writer is not None:
         writer.release()
