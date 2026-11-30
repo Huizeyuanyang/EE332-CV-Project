@@ -1,6 +1,6 @@
 # Frame Shift: Hand-Framed Region Filters (7-minute in-class talk)
 
-In-class talk, 7 minutes including Q&A. Aim to finish speaking by about 5:00 to leave time for questions. If the room allows, replace the clip on slide 5 with a live demo.
+In-class talk, 7 minutes including Q&A. Finish speaking by about 5:00 to leave time for questions. If the room allows, replace the clip on slide 5 with a live demo.
 
 **Total speaking time: about 4:50.** Speaker A = Taiyu, Speaker B = partner (swap freely).
 
@@ -8,10 +8,10 @@ In-class talk, 7 minutes including Q&A. Aim to finish speaking by about 5:00 to 
 |---|---|---|---|
 | 1 | Title | Speaker A (Taiyu) | 0:00 – 0:20 |
 | 2 | Goal | Speaker A (Taiyu) | 0:20 – 1:00 |
-| 3 | How it works | Speaker A (Taiyu) | 1:00 – 2:20 |
-| 4 | Two details that mattered | Speaker B (Partner) | 2:20 – 3:20 |
-| 5 | Results: four filters, live | Speaker B (Partner) | 3:20 – 4:20 |
-| 6 | One more month + thanks | Speaker B (Partner) | 4:20 – 4:50 |
+| 3 | How it works | Speaker A (Taiyu) | 1:00 – 2:15 |
+| 4 | Three details that mattered | Speaker B (Partner) | 2:15 – 3:20 |
+| 5 | Four filters, live | Speaker B (Partner) | 3:20 – 4:20 |
+| 6 | Next steps + thanks | Speaker B (Partner) | 4:20 – 4:50 |
 
 ---
 
@@ -23,49 +23,51 @@ Hi, we are Taiyu and [partner's name]. Our project is Frame Shift: you frame par
 
 ## Slide 2: Goal
 
-*Speaker A (Taiyu) · 0:20 – 1:00 · about 63 words*
+*Speaker A (Taiyu) · 0:20 – 1:00 · about 60 words*
 
-Our goal was to turn the photographer's framing gesture into an interface. The thumb tips and index fingertips of both hands become the four corners of a region. Inside the region we apply a filter, outside we leave the image alone. The frame moves, stretches and rotates with your hands. The requirements were: real time on a laptop, stable corners, and clean edges.
+We wanted to turn the photographer's framing gesture into an interface. The thumb tips and index fingertips of both hands become the four corners of a region. Inside, we apply a filter; outside, we leave the image alone. The frame moves, stretches and rotates with your hands. Our requirements were real time on a laptop, stable corners, and clean edges.
 
 ## Slide 3: How it works
 
-*Speaker A (Taiyu) · 1:00 – 2:20 · about 134 words*
+*Speaker A (Taiyu) · 1:00 – 2:15 · about 103 words*
 
-Here is how it works, on every frame.
+Every frame goes through five steps.
 
-First, MediaPipe's hand landmarker, a palm detector followed by a landmark network, gives us 21 keypoints per hand. We keep point 4, the thumb tip, and point 8, the index tip.
+First, MediaPipe's hand landmarker, a palm detector followed by a landmark network, gives 21 keypoints per hand. We keep the thumb tip and index tip.
 
-Second, our tracker keeps the four corners consistent. When the hands cross, we compare "keep" versus "swap the hands" against the previous frame and pick the closer one. Then we smooth with an exponential moving average and hold the last position for up to 8 frames if a hand drops out.
+Second, our tracker keeps the four corners consistent: when the hands cross, it compares "keep" versus "swap the hands" against the previous frame. Then a One Euro filter smooths the corners.
 
-Third, we connect the corners by finger identity, so if you flip a hand, you get a bowtie, which matches what your hands are drawing.
+Third, we connect the corners by finger identity, so flipping a hand gives a bowtie that matches what your hands draw.
 
-Fourth, we fill the polygon, feather it with a Gaussian blur, and alpha-blend the filtered region over the original.
+Fourth and fifth, we build a soft mask, filter only the bounding box, and blend the result over the original.
 
-## Slide 4: Two details that mattered
+## Slide 4: Three details that mattered
 
-*Speaker B (Partner) · 2:20 – 3:20 · about 75 words*
+*Speaker B (Partner) · 2:15 – 3:20 · about 73 words*
 
-Two design details made a big difference.
+Three details made a big difference.
 
-First, soft edges. A hard mask gives jagged edges, on the left. Blurring the mask gives the smooth transition in the middle.
+First, smoothing. A One Euro filter adapts its cutoff to the hand's speed: in our simulation it has less than half the jitter of a moving average when still, and less lag when moving.
 
-Second, speed. We only run the filter inside the bounding box of the frame. For our heavier filters that roughly halves the cost. One bug worth mentioning: OpenCV reports almost zero area for a bowtie, because the two triangles cancel, so we count mask pixels instead.
+Second, clean edges. An anti-aliased, sub-pixel mask with Gaussian feathering removes the jagged, shimmering border.
 
-## Slide 5: Results: four filters, live
+Third, speed. We only filter the frame's bounding box, which made our filters 1.7 to 3.5 times faster.
 
-*Speaker B (Partner) · 3:20 – 4:20 · about 58 words*
+## Slide 5: Four filters, live
 
-Here are our four filters: invert, hacker, cyberpunk and comic, built from histogram equalization, Canny edges, lookup tables, bilateral filtering and halftoning.
+*Speaker B (Partner) · 3:20 – 4:20 · about 59 words*
+
+Here are our four filters: invert, hacker, cyberpunk and comic, built from CLAHE, Canny and difference-of-Gaussians edges, lookup tables, bilateral filtering and halftoning.
 
 [Play a 30-second clip, or do the live demo: frame, move, flip a hand into a bowtie, switch filters with keys 1 to 4.]
 
 It runs at about [fill in] frames per second on our laptop.
 
-## Slide 6: One more month + thanks
+## Slide 6: Next steps + thanks
 
-*Speaker B (Partner) · 4:20 – 4:50 · about 50 words*
+*Speaker B (Partner) · 4:20 – 4:50 · about 46 words*
 
-With one more month, we would add an AI style-transfer filter that runs only inside the frame, replace our smoothing with a One Euro or Kalman filter, add gestures to switch filters or capture the frame, and measure accuracy and jitter quantitatively. Thank you, we are happy to take questions.
+With one more month, we would add an AI style-transfer filter that runs only inside the frame, predict fingertips ahead to hide latency, add gestures to switch filters or capture the frame, and evaluate accuracy and robustness quantitatively. Thank you, we are happy to take questions.
 
 ---
 
@@ -73,20 +75,20 @@ With one more month, we would add an AI style-transfer filter that runs only ins
 
 **Q: Why MediaPipe instead of skin-color segmentation or contours?**
 
-We wanted robustness to background, lighting and hand pose. Skin-color segmentation fails on skin-colored backgrounds and cannot tell fingers apart; the landmark model gives each fingertip an identity, which we need to connect the corners correctly.
+We wanted robustness to background, lighting and pose. Skin-color segmentation fails on skin-colored backgrounds and cannot tell fingers apart; the landmark model gives each fingertip an identity, which we need to connect the corners correctly.
 
 **Q: How do you handle the two hands swapping?**
 
 The tracker compares two hypotheses against the previous frame, keep or swap the hands, and picks the smaller total distance. Thumb versus index identity comes from MediaPipe, so it is never swapped.
 
-**Q: Why not a Kalman filter?**
+**Q: Why a One Euro filter and not a Kalman filter?**
 
-An exponential moving average was the simplest thing that removed jitter. Its fixed lag is a known limitation, so a One Euro or Kalman filter is our first smoothing upgrade.
+The One Euro filter has two intuitive parameters and adapts to speed, which is exactly the jitter-versus-lag trade-off we had. A Kalman filter with a motion model could also predict ahead, which is on our future-work list.
 
 **Q: How fast is it?**
 
-[Fill in your laptop's FPS.] Filtering only the bounding box roughly halves the cost of the heavy filters.
+[Fill in your laptop's FPS.] Filtering only the bounding box makes the filters 1.7 to 3.5 times faster than processing the whole frame.
 
 **Q: What happens with one hand?**
 
-The frame needs all four corners, so with one hand there is no frame. A short dropout of up to 8 frames is bridged by holding the last position.
+The frame needs four corners, so there is no frame with one hand. Short dropouts of up to 6 frames are bridged, and the effect fades out instead of flickering.

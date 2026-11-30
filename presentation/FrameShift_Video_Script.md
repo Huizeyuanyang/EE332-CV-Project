@@ -1,222 +1,250 @@
 # Frame Shift: Hand-Framed Region Filters (20-minute video)
 
-Recorded video, at most 20 minutes. Requirements covered: goal (slides 2–3), approach and design (4–9), result sequences (10–12), one more month (13). Keep your faces visible in a corner of the recording, as the assignment requires.
+Recorded video, at most 20 minutes. Requirements covered: goal (slides 3–5), approach and design (6–14), result sequences (15–19), one more month (20–21). Keep your faces visible in a corner of the recording, as the assignment requires.
 
-**Total speaking time: about 19:15.** Speaker A = Taiyu, Speaker B = partner (swap freely).
+**Total speaking time: about 19:05.** Speaker A = Taiyu, Speaker B = partner (swap freely).
 
 | Slide | Title | Speaker | Time |
 |---|---|---|---|
-| 1 | Title | Speaker A (Taiyu) | 0:00 – 0:30 |
-| 2 | Goal | Speaker A (Taiyu) | 0:30 – 1:45 |
-| 3 | Problem statement and requirements | Speaker A (Taiyu) | 1:45 – 2:45 |
-| 4 | System overview | Speaker A (Taiyu) | 2:45 – 4:00 |
-| 5 | Step 1: hand landmarks | Speaker A (Taiyu) | 4:00 – 5:45 |
-| 6 | Step 2: tracking | Speaker A (Taiyu) | 5:45 – 7:30 |
-| 7 | Step 3: corner order and bowtie | Speaker A (Taiyu) | 7:30 – 9:00 |
-| 8 | Step 4: soft mask and ROI compositing | Speaker B (Partner) | 9:00 – 10:45 |
-| 9 | Step 5: filters | Speaker B (Partner) | 10:45 – 12:30 |
-| 10 | Results: demo sequences | Speaker B (Partner) | 12:30 – 15:00 |
-| 11 | Speed | Speaker B (Partner) | 15:00 – 16:15 |
-| 12 | Limitations | Speaker B (Partner) | 16:15 – 17:15 |
-| 13 | With one more month | Speaker B (Partner) | 17:15 – 18:30 |
-| 14 | What we learned | Speaker A (Taiyu) | 18:30 – 19:00 |
-| 15 | Thank you | Speaker A (Taiyu) | 19:00 – 19:15 |
+| 1 | Title | Speaker A (Taiyu) | 0:00 – 0:25 |
+| 2 | Outline | Speaker A (Taiyu) | 0:25 – 0:45 |
+| 3 | Section 01: Goal | Speaker A (Taiyu) | 0:45 – 0:50 |
+| 4 | Goal | Speaker A (Taiyu) | 0:50 – 1:55 |
+| 5 | Problem statement | Speaker A (Taiyu) | 1:55 – 2:40 |
+| 6 | Section 02: Approach | Speaker A (Taiyu) | 2:40 – 2:45 |
+| 7 | Five steps on every frame | Speaker A (Taiyu) | 2:45 – 3:50 |
+| 8 | Step 1: hand landmarks | Speaker A (Taiyu) | 3:50 – 5:10 |
+| 9 | Step 2: keeping corner identity | Speaker A (Taiyu) | 5:10 – 6:15 |
+| 10 | Step 2: One Euro smoothing | Speaker A (Taiyu) | 6:15 – 7:35 |
+| 11 | Step 3: connect by finger identity | Speaker A (Taiyu) | 7:35 – 8:55 |
+| 12 | Step 4: mask and blend | Speaker B (Partner) | 8:55 – 10:25 |
+| 13 | Step 5: filters | Speaker B (Partner) | 10:25 – 12:05 |
+| 14 | Section 03: Results | Speaker B (Partner) | 12:05 – 12:10 |
+| 15 | Demo recording | Speaker B (Partner) | 12:10 – 14:00 |
+| 16 | Result sequence | Speaker B (Partner) | 14:00 – 14:40 |
+| 17 | Speed | Speaker B (Partner) | 14:40 – 15:40 |
+| 18 | Limitations | Speaker B (Partner) | 15:40 – 16:25 |
+| 19 | Section 04: Next steps | Speaker B (Partner) | 16:25 – 16:30 |
+| 20 | With one more month | Speaker B (Partner) | 16:30 – 17:40 |
+| 21 | What we used from ECE 332 | Speaker A (Taiyu) | 17:40 – 18:25 |
+| 22 | What we learned | Speaker A (Taiyu) | 18:25 – 18:55 |
+| 23 | Thank you | Speaker A (Taiyu) | 18:55 – 19:05 |
 
 ---
 
 ## Slide 1: Title
 
-*Speaker A (Taiyu) · 0:00 – 0:30 · about 75 words*
+*Speaker A (Taiyu) · 0:00 – 0:25 · about 46 words*
 
 Hi everyone, we are Taiyu and [partner's name], and this is our ECE 332 final project, Frame Shift.
 
-The idea is simple. You make a frame with your two hands, the way a photographer frames a shot, and the computer restyles only what is inside that frame, in real time.
+You make a frame with your two hands, the way a photographer frames a shot, and the computer restyles only what is inside that frame, in real time.
 
-In this video we will walk you through our goal, our approach and design, our results, and what we would do with one more month.
+## Slide 2: Outline
 
-## Slide 2: Goal
+*Speaker A (Taiyu) · 0:25 – 0:45 · about 38 words*
 
-*Speaker A (Taiyu) · 0:30 – 1:45 · about 150 words*
+The talk has four parts. First, the goal and the problem we set ourselves. Second, our approach, step by step. Third, our results: a demo, speed and limitations. And last, what we would do with one more month.
+
+## Slide 3: Section 01: Goal
+
+*Speaker A (Taiyu) · 0:45 – 0:50 · about 5 words*
 
 Let's start with the goal.
 
+## Slide 4: Goal
+
+*Speaker A (Taiyu) · 0:50 – 1:55 · about 127 words*
+
 Photographers and filmmakers often make a rectangle with their thumbs and index fingers to frame a shot. We wanted to turn that gesture into a computer vision interface.
 
-When both hands are in view, the four fingertips, that is the two thumb tips and the two index fingertips, become the corners of a region. Everything inside that region gets a visual filter, and everything outside stays untouched. On the right you can see an example: the cyberpunk filter is applied only inside the four corners.
+When both hands are in view, the four fingertips, the two thumb tips and the two index fingertips, become the corners of a region. Everything inside that region gets a visual filter, and everything outside stays untouched. On the right, the hacker filter is applied only inside the four corners.
 
-The frame moves, stretches and rotates with your hands, so the region of interest is controlled entirely by gesture, with no mouse and no keyboard.
+The frame moves, stretches and rotates with your hands, so the region of interest is controlled entirely by gesture, with no mouse and no keyboard. It is in the spirit of the FingerCursor project from the project list, but instead of moving a cursor, our fingertips define a region.
 
-This is in the spirit of the FingerCursor project from the project list, where fingertips are detected and tracked to control something. But instead of moving a cursor, our fingertips define a region of interest.
+## Slide 5: Problem statement
 
-## Slide 3: Problem statement and requirements
+*Speaker A (Taiyu) · 1:55 – 2:40 · about 81 words*
 
-*Speaker A (Taiyu) · 1:45 – 2:45 · about 120 words*
+More formally: given a live webcam stream, locate the thumb tip and index fingertip of both hands in every frame, connect them into a polygon, and composite a filtered image inside it.
 
-More formally, our problem is this: given a live webcam stream, locate the thumb tip and index fingertip of both hands in every frame, connect them into a polygon, and composite a filtered version of the image inside that polygon.
+We set four requirements. Real time on a laptop CPU. Stability, so the corners don't jitter even though detections are noisy. Following the user's intent, even when the hands rotate or cross. And clean edges between filtered and unfiltered pixels. Every step of our pipeline serves one of these.
 
-To make it feel good to use, we set four requirements.
-First, real time: it has to run smoothly on a normal laptop CPU.
-Second, stability: the corners should not jitter or flicker, even though detections are noisy.
-Third, it should follow the user's intent, including when the hands rotate or cross.
-And fourth, clean edges: the border between filtered and unfiltered pixels should look smooth, not jagged.
+## Slide 6: Section 02: Approach
 
-Each step of our pipeline exists to serve one of these requirements.
+*Speaker A (Taiyu) · 2:40 – 2:45 · about 3 words*
 
-## Slide 4: System overview
+Now, our approach.
 
-*Speaker A (Taiyu) · 2:45 – 4:00 · about 129 words*
+## Slide 7: Five steps on every frame
 
-Here is the whole system at a glance.
+*Speaker A (Taiyu) · 2:45 – 3:50 · about 102 words*
 
-Each webcam frame is mirrored, so it feels like a mirror, and resized to 1280 pixels wide. Then five steps run on every frame.
+Here is the system at a glance. Each webcam frame is mirrored and resized to 1280 pixels wide. Then five steps run on every frame.
 
-One: MediaPipe's hand landmarker finds both hands and gives us 21 keypoints per hand.
-Two: a small tracker keeps the four fingertips consistent from frame to frame and smooths them.
-Three: we decide the order in which to connect the four points, which defines the polygon.
-Four: we turn the polygon into a soft mask.
-Five: we run the selected filter on that region and blend it back into the frame using the mask.
+One: MediaPipe finds both hands and gives us 21 keypoints per hand.
+Two: our tracker keeps the four fingertips consistent over time and smooths them with a One Euro filter.
+Three: we decide how to connect the four points into a polygon.
+Four: we turn the polygon into a soft, anti-aliased mask.
+Five: we filter only the region of interest and blend it back.
 
-The whole program is about 300 lines of Python, using only OpenCV, NumPy and MediaPipe. Let's go through the steps one by one.
+It is about 650 lines of Python using only OpenCV, NumPy and MediaPipe.
 
-## Slide 5: Step 1: hand landmarks
+## Slide 8: Step 1: hand landmarks
 
-*Speaker A (Taiyu) · 4:00 – 5:45 · about 190 words*
+*Speaker A (Taiyu) · 3:50 – 5:10 · about 123 words*
 
-Step one is hand landmark detection. We use Google's MediaPipe Hand Landmarker, which is a two-stage pipeline.
+Step one is hand landmark detection with Google's MediaPipe Hand Landmarker, a two-stage pipeline.
 
-The first stage is a palm detector, a single-shot detector that finds hand bounding boxes. Detecting palms instead of whole hands is easier, because a palm is roughly rigid and compact, while fingers can take almost any shape.
+The first stage is a palm detector, a single-shot detector that finds hand boxes. Palms are easier to detect than whole hands, because a palm is rigid and compact, while fingers can take almost any shape.
 
-The second stage crops each hand and runs a landmark regression network that outputs 21 keypoints: the wrist plus four points along each finger.
+The second stage crops each hand and regresses 21 keypoints: the wrist plus four points along each finger. In video mode, MediaPipe predicts the hand box from the previous frame's landmarks, so the palm detector rarely needs to run. That is why it is fast enough for real time.
 
-In video mode, MediaPipe uses the landmarks from the previous frame to predict where the hand is now, so it does not need to run the palm detector on every frame. That is a big part of why it is fast enough for real time.
+We only need two points per hand: point 4, the thumb tip, and point 8, the index fingertip. Two hands give exactly four corners.
 
-Out of the 21 points, we only need two per hand: point 4, the thumb tip, and point 8, the index fingertip, shown in pink. So two hands give us exactly four corners.
+## Slide 9: Step 2: keeping corner identity
 
-We ask for at most two hands and use a confidence threshold of 0.5 for detection, presence and tracking. The model file is about 7.5 megabytes and downloads automatically on the first run.
+*Speaker A (Taiyu) · 5:10 – 6:15 · about 144 words*
 
-## Slide 6: Step 2: tracking
+Step two is tracking, and the first problem is identity. MediaPipe returns hands in no particular order, so we sort them left to right and arrange the tips as: hand A thumb, hand A index, hand B index, hand B thumb.
 
-*Speaker A (Taiyu) · 5:45 – 7:30 · about 221 words*
+But when the hands cross, the left-right order flips and the corners would suddenly swap. So the tracker compares the new detection with the previous frame under two hypotheses, keep the order or swap the two hands, and picks the one with the smaller total distance. Thumb versus index comes from MediaPipe, so we never swap those.
 
-Step two is tracking. MediaPipe returns the hands in no particular order, so first we sort the two hands left to right and arrange the four tips as: hand A thumb, hand A index, hand B index, hand B thumb.
+If a hand drops out, we hold the last frame for up to 6 frames while the effect fades out, instead of flickering. And if the corners jump by more than a quarter of the image diagonal, we treat it as a new appearance and reset.
 
-But sorting alone is not enough. When the hands cross, the left-right order flips, and the corners would suddenly swap. So our tracker compares the new detection with the previous frame under two hypotheses: keep the order, or swap the two hands. We choose whichever gives the smaller total distance. Within one hand, which point is the thumb and which is the index comes from MediaPipe, so we never swap those.
+## Slide 10: Step 2: One Euro smoothing
 
-Next we smooth each corner with an exponential moving average: the new position is 0.5 times the old position plus 0.5 times the detection. The chart shows the idea on a simulated fingertip trajectory. The gray line is the noisy detection and the cyan line is our smoothed output. Smoothing removes jitter, at the cost of a small lag.
+*Speaker A (Taiyu) · 6:15 – 7:35 · about 155 words*
 
-Two more rules make it robust. If a hand disappears for up to 8 frames, we keep the last position instead of flickering. And if the corners jump by more than a quarter of the image diagonal, we treat it as a new appearance and reset instead of slowly sliding over.
+The second tracking problem is jitter. Raw fingertip detections shake by a few pixels even when your hands are still.
 
-## Slide 7: Step 3: corner order and bowtie
+Our first version used an exponential moving average with a fixed weight. That has a basic trade-off: strong smoothing means lag, light smoothing means jitter.
 
-*Speaker A (Taiyu) · 7:30 – 9:00 · about 195 words*
+So we switched to the One Euro filter from Casiez and colleagues. It is a low-pass filter whose cutoff frequency rises with speed: cutoff equals a minimum cutoff plus beta times the smoothed speed. When the hand is still, the cutoff is low and jitter is removed. When it moves fast, the cutoff goes up and lag stays small.
+
+The chart is a simulation with our actual parameters on a synthetic trajectory with 3 pixels of noise. Compared with the moving average, the One Euro filter has less than half the jitter when still, 0.6 versus 1.4 pixels per frame, and about 30 percent less error during a fast move.
+
+## Slide 11: Step 3: connect by finger identity
+
+*Speaker A (Taiyu) · 7:35 – 8:55 · about 145 words*
 
 Step three decides how to connect the four points.
 
-Our first version sorted the points by their angle around the center. That always gives a simple, non-crossing quadrilateral, which you see on the right. But it ignores which finger is which. When the user flips or crosses one hand, the angle sort silently rearranges the corners, and the frame no longer matches what the hands are doing.
+Our first version sorted them by angle around the center. That always gives a simple quadrilateral, on the right, but it ignores which finger is which. When the user flips one hand, the corners get silently rearranged, and the frame no longer matches the hands.
 
-So in our current version we connect the points by finger identity: thumb A, index A, index B, thumb B, and back. When the two hands mirror each other, this is a normal quadrilateral. When one hand is flipped, two edges cross and we get a bowtie, two triangles meeting at a point, shown on the left. That is exactly what the hands are drawing.
+Now we connect them by finger identity: thumb A, index A, index B, thumb B. With mirrored hands that is a normal quadrilateral. With one hand flipped, two edges cross and we get a bowtie, on the left, which is exactly what the hands are drawing.
 
-One subtle bug we hit here: we skip regions that are too small, using an area threshold. But OpenCV's contourArea of a bowtie is close to zero, because the two triangles have opposite orientation and their signed areas cancel. So we measure the area by counting the filled pixels in the mask instead.
+One subtle bug: we skip tiny regions with an area threshold, but OpenCV's contourArea of a bowtie is nearly zero, because the two triangles' signed areas cancel. So we count the filled mask pixels instead.
 
 Now [partner's name] will explain how we render the filter.
 
-## Slide 8: Step 4: soft mask and ROI compositing
+## Slide 12: Step 4: mask and blend
 
-*Speaker B (Partner) · 9:00 – 10:45 · about 166 words*
+*Speaker B (Partner) · 8:55 – 10:25 · about 137 words*
 
-Thanks. Step four turns the polygon into pixels.
+Thanks. Step four turns the polygon into a mask.
 
-We rasterize the polygon with cv2.fillPoly, which correctly fills both triangles of a bowtie. But a hard binary mask gives a jagged, stair-step edge, which you can see in the zoom on the left.
+A plain binary mask gives jagged, stair-step edges, as in the left zoom, and because corners snap to whole pixels, the edge also shimmers from frame to frame. So we rasterize the polygon with anti-aliasing at sub-pixel precision, four extra bits per coordinate, and then feather it with a 9 by 9 Gaussian. The middle zoom shows the result.
 
-So we blur the mask with a Gaussian whose sigma is half the feather width. The default feather width is 9 pixels. That gives a soft alpha mask between 0 and 1, and the output is a per-pixel alpha blend: alpha times the filtered pixel, plus one minus alpha times the original pixel. The middle zoom shows the feathered edge, which looks much more natural.
+The output is a per-pixel alpha blend: alpha times the filtered pixel plus one minus alpha times the original. Alpha is also scaled by the tracker's visibility, which is how the effect fades out when a hand drops out.
 
-For efficiency, we do not filter the whole frame. We take the bounding rectangle of the polygon, pad it by twice the feather width so the blurred edge is not cut off, and run the filter only on that region of interest, the yellow box on the right. Expensive filters only pay for the pixels they can actually affect.
+For speed, everything happens inside the frame's padded bounding box, the yellow rectangle on the right. The mask, the filter and the blend never touch the rest of the image.
 
-## Slide 9: Step 5: filters
+## Slide 13: Step 5: filters
 
-*Speaker B (Partner) · 10:45 – 12:30 · about 203 words*
+*Speaker B (Partner) · 10:25 – 12:05 · about 154 words*
 
-Step five is the filters themselves. Every filter has the same interface: it takes an image patch and returns a patch of the same size. So all filters plug into the compositing step in the same way, and the number keys 1 to 4 switch between them live.
+Step five is the filters. Each one takes an image patch plus the patch's position on screen, and returns a patch of the same size. Keys 1 to 4 switch between them live.
 
-Filter 1 is a simple color inversion, our baseline.
+Invert is our baseline.
 
-Filter 2, Hacker, equalizes the histogram, turns the patch into a dark green monochrome, draws Canny edges in bright green, and adds falling "digital rain" characters and scanlines.
+Hacker uses CLAHE, local histogram equalization, for contrast, turns the patch green, adds glowing Canny edges, falling character rain and scanlines.
 
-Filter 3, Cyberpunk, maps brightness through a custom color lookup table from deep blue to magenta to cyan, makes edges glow by blurring colored Canny edges, shifts the red and blue channels for a chromatic aberration effect, and adds random glitch bands.
+Cyberpunk maps brightness through a custom lookup table from deep blue to magenta to cyan, adds neon edge glow that blends from cyan to magenta, a chromatic aberration shift and random glitch bands.
 
-Filter 4, Comic, flattens textures with a bilateral filter, quantizes brightness into a few levels, adds halftone dots whose size grows with darkness, and draws thick black outlines with adaptive thresholding.
+Comic flattens colors with a bilateral filter and soft posterization, tints the shadows, adds 45-degree halftone dots, draws ink lines with a difference of Gaussians, and offsets the red and blue channels like a misprinted comic.
 
-The animations, like the rain and the glitches, are computed from the current time, so the filters need no state. And most of what you see is built from techniques we covered in class: histogram equalization, edge detection, morphology, smoothing filters, color spaces and thresholding.
+One detail: the rain, scanlines and halftone dots are anchored to screen coordinates, not to the patch. Otherwise the patterns would swim along whenever the hands move.
 
-## Slide 10: Results: demo sequences
+## Slide 14: Section 03: Results
 
-*Speaker B (Partner) · 12:30 – 15:00 · about 185 words*
+*Speaker B (Partner) · 12:05 – 12:10 · about 5 words*
 
-Now let's look at the results. [Start the demo recording here and narrate over it.]
+Let's look at the results.
 
-First, both hands come into view and form a frame. As soon as both hands are detected, the filter appears inside the four fingertips, and the rest of the image stays normal.
+## Slide 15: Demo recording
 
-Now we move the frame around, make it bigger and smaller, and rotate it. The corners follow the fingertips smoothly, without jitter.
+*Speaker B (Partner) · 12:10 – 14:00 · about 163 words*
 
-Here we flip one hand. Because we connect the corners by finger identity, the frame turns into a bowtie instead of jumping into a different shape.
+[Start the demo recording here and narrate over it.]
 
-Next we switch filters with the number keys: invert, hacker, cyberpunk, and comic. Notice the animated rain and glitch effects inside the frame.
+Both hands come into view and form a frame. As soon as both are detected, the filter appears inside the four fingertips, and the rest of the image stays normal.
 
-Here one hand briefly leaves the view. The frame holds for a few frames, then disappears cleanly instead of flickering.
+Now we move the frame, make it bigger and smaller, and rotate it. The corners follow the fingertips smoothly, steady when the hands are still and responsive when they move.
 
-Finally, this is the debug view, toggled with the D key. It shows all 21 landmarks per hand, with the thumb and index tips in red, and the status bar shows the frame rate. On our laptop the program runs at about [fill in] frames per second.
+Here we flip one hand, and the frame turns into a bowtie instead of jumping to a different shape.
 
-## Slide 11: Speed
+Next we switch filters with the number keys: invert, hacker, cyberpunk, and comic. Notice that the rain and halftone dots stay fixed on the screen while the frame moves.
 
-*Speaker B (Partner) · 15:00 – 16:15 · about 158 words*
+Here one hand leaves the view. The effect fades out over a few frames instead of flickering.
 
-Let's look at speed. This chart compares the time to filter and composite one 1280 by 720 frame when we filter the whole frame versus only the region of interest. In this test the frame's bounding box covers about 47 percent of the image. These numbers were measured on a test machine, not our laptop, so the absolute values are only indicative.
+Finally, the debug view, toggled with D, shows all 21 landmarks per hand and the frame rate. On our laptop it runs at about [fill in] frames per second.
 
-For the heavier filters, processing only the region of interest roughly halves the cost, which matches the area of the box. The comic filter goes from 88 to 42 milliseconds, for example.
+## Slide 16: Result sequence
 
-There is an interesting exception. For inversion, the region-of-interest path is actually slower, about 9 milliseconds instead of under one. The filter itself is nearly free, so the cost is dominated by compositing: building and blurring a full-frame mask and blending in floating point. That tells us the next optimization: build and blur the mask only inside the box, not over the whole frame.
+*Speaker B (Partner) · 14:00 – 14:40 · about 47 words*
 
-## Slide 12: Limitations
+This strip summarizes the states you just saw, rendered by our compositing code on a test image: a small frame with the hacker filter, a large frame with cyberpunk, the bowtie when one hand is flipped, and the fade-out after the hands disappear, here at half visibility.
 
-*Speaker B (Partner) · 16:15 – 17:15 · about 94 words*
+## Slide 17: Speed
 
-Our system also has limitations.
+*Speaker B (Partner) · 14:40 – 15:40 · about 86 words*
 
-When the hands overlap, one hand hides parts of the other, and the landmarks become less reliable.
-Fast movements cause motion blur, and the smoothing adds a little lag, so there is a trade-off between stability and responsiveness.
-The frame only exists when both hands are visible.
-The heavier filters, like comic, take tens of milliseconds and lower the frame rate.
-Lighting matters too: in dim light, detection confidence drops.
-And so far our evaluation is qualitative. We have not yet measured fingertip error or jitter against ground truth.
+Speed. The chart compares the time to filter and composite one 1280 by 720 frame if we processed the whole frame, versus our region-of-interest approach. Here the box covers about 40 percent of the image. These were measured on a test machine, so absolute numbers are indicative.
 
-## Slide 13: With one more month
+Processing only the box makes every filter faster: from about 1.7 times for comic, whose bilateral step already runs on a downscaled copy, up to 3.5 times for hacker and cyberpunk. Cyberpunk drops from about 95 to 27 milliseconds.
 
-*Speaker B (Partner) · 17:15 – 18:30 · about 140 words*
+## Slide 18: Limitations
 
-So, what would we do with one more month?
+*Speaker B (Partner) · 15:40 – 16:25 · about 50 words*
 
-Our top priority is an AI style-transfer filter: a small feed-forward style transfer network, like Johnson and colleagues' fast neural style, applied only inside the frame. Because it runs only on the region of interest, a compact model exported to ONNX or Core ML could stay close to real time.
+Our system has limitations. When the hands overlap, one hides the other and landmarks degrade. Fast motion causes blur, and detection itself adds some latency. The frame needs both hands. Heavy filters still cost tens of milliseconds. Dim light lowers detection confidence. And our evaluation so far is mostly qualitative.
 
-Second, better smoothing. A One Euro filter or a Kalman filter would smooth strongly when the hands are still and react quickly when they move, which fixes our lag-versus-jitter trade-off.
+## Slide 19: Section 04: Next steps
 
-Third, gesture commands: for example, a pinch to switch filters or to freeze and save what is inside the frame.
+*Speaker B (Partner) · 16:25 – 16:30 · about 3 words*
 
-Fourth, speed: build the mask only inside the box, and run hand detection asynchronously.
+Finally, what's next.
 
-And fifth, a quantitative evaluation: label fingertips in recorded videos and measure error, jitter and frame rate.
+## Slide 20: With one more month
 
-## Slide 14: What we learned
+*Speaker B (Partner) · 16:30 – 17:40 · about 131 words*
 
-*Speaker A (Taiyu) · 18:30 – 19:00 · about 67 words*
+With one more month, our top priority is an AI style-transfer filter: a small feed-forward network, like Johnson and colleagues' fast neural style, applied only inside the frame. Since it only runs on the region of interest, a compact model exported to ONNX or Core ML could stay close to real time.
 
-To wrap up, three things we learned.
-First, a learned detector and classical image processing work very well together: the network finds the hands, and simple, well-understood operations do the rest.
-Second, small details decide whether an interface feels good: correspondence, smoothing, holding through dropouts, and soft edges.
-And third, the course gave us the toolbox: almost every filter is built from operations we studied this quarter.
+Second, latency compensation: predict where the fingertips will be one frame ahead, using the speed the One Euro filter already estimates.
 
-## Slide 15: Thank you
+Third, gesture commands, like a pinch to switch filters or to freeze and save what is inside the frame.
 
-*Speaker A (Taiyu) · 19:00 – 19:15 · about 20 words*
+Fourth, speed: run hand detection asynchronously and move filters to the GPU.
 
-Thank you for watching. Our code is in the project submission, and we are happy to answer questions in class.
+And fifth, a quantitative evaluation: label fingertips in recorded videos, then measure fingertip error, mask IoU, detection rate in different conditions, and ablations of each design choice.
+
+## Slide 21: What we used from ECE 332
+
+*Speaker A (Taiyu) · 17:40 – 18:25 · about 44 words*
+
+This table maps what we built to what we learned in this course. Detection and keypoints, tracking and temporal filtering, linear and edge-preserving smoothing, histogram processing, edge detection, color spaces, and masking and compositing. Almost every line of our code uses something from class.
+
+## Slide 22: What we learned
+
+*Speaker A (Taiyu) · 18:25 – 18:55 · about 37 words*
+
+Three takeaways. A learned detector and classical image processing work very well together. Small details, like identity, smoothing, anti-aliasing and fading, decide whether an interface feels good. And this course gave us the toolbox to build it.
+
+## Slide 23: Thank you
+
+*Speaker A (Taiyu) · 18:55 – 19:05 · about 12 words*
+
+Thank you for watching. We are happy to answer questions in class.
 
