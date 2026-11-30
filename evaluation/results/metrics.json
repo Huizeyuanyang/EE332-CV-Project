@@ -1,0 +1,260 @@
+{
+ "videos": {
+  "still": {
+   "detect_rate": 1.0,
+   "frames": 242,
+   "fps": 30.1205,
+   "Raw": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "EMA": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "One Euro": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   }
+  },
+  "slow_move": {
+   "detect_rate": 1.0,
+   "frames": 301,
+   "fps": 29.967,
+   "Raw": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "EMA": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "One Euro": {
+    "shown_rate": 1.0,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   }
+  },
+  "fast_move": {
+   "detect_rate": 0.7857,
+   "frames": 238,
+   "fps": 29.976,
+   "Raw": {
+    "shown_rate": 0.916,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "EMA": {
+    "shown_rate": 0.916,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "One Euro": {
+    "shown_rate": 0.916,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   }
+  },
+  "rotate": {
+   "detect_rate": 0.1933,
+   "frames": 300,
+   "fps": 30.1841,
+   "Raw": {
+    "shown_rate": 0.2733,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "EMA": {
+    "shown_rate": 0.2733,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "One Euro": {
+    "shown_rate": 0.2733,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   }
+  },
+  "near_far": {
+   "detect_rate": 0.8233,
+   "frames": 300,
+   "fps": 30.1568,
+   "Raw": {
+    "shown_rate": 0.8433,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "EMA": {
+    "shown_rate": 0.8433,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   },
+   "One Euro": {
+    "shown_rate": 0.8433,
+    "n_gt": 0,
+    "missed": 0,
+    "err_mean": null,
+    "err_median": null,
+    "within_10px": null,
+    "iou": null
+   }
+  }
+ },
+ "jitter_lag": {
+  "Raw": {
+   "jitter": 4.5367,
+   "lag": 0.0
+  },
+  "EMA": {
+   "jitter": 3.8214,
+   "lag": 32.6204
+  },
+  "One Euro": {
+   "jitter": 3.4206,
+   "lag": 29.2318
+  }
+ },
+ "sweep": {
+  "EMA": [
+   {
+    "param": 0.1,
+    "jitter": 1.654,
+    "lag": 254.8029
+   },
+   {
+    "param": 0.2,
+    "jitter": 2.5386,
+    "lag": 124.3265
+   },
+   {
+    "param": 0.3,
+    "jitter": 3.1197,
+    "lag": 74.5928
+   },
+   {
+    "param": 0.5,
+    "jitter": 3.8214,
+    "lag": 32.6204
+   },
+   {
+    "param": 0.7,
+    "jitter": 4.2032,
+    "lag": 0.0
+   },
+   {
+    "param": 0.85,
+    "jitter": 4.3892,
+    "lag": 0.0
+   }
+  ],
+  "One Euro": [
+   {
+    "param": 0.3,
+    "jitter": 3.2403,
+    "lag": 33.5118
+   },
+   {
+    "param": 0.6,
+    "jitter": 3.2933,
+    "lag": 31.9873
+   },
+   {
+    "param": 1.2,
+    "jitter": 3.4206,
+    "lag": 29.2318
+   },
+   {
+    "param": 2.4,
+    "jitter": 3.6552,
+    "lag": 24.7143
+   },
+   {
+    "param": 4.8,
+    "jitter": 3.9442,
+    "lag": 18.4611
+   }
+  ]
+ },
+ "speed": {
+  "detect_ms": 19.8161,
+  "track_ms": 0.0267,
+  "filter_ms": {
+   "Invert": 3.5713,
+   "Hacker": 7.9299,
+   "Cyberpunk": 10.9234,
+   "Comic": 23.7625
+  },
+  "frame_area": 0.0665,
+  "n_filter_samples": 32
+ },
+ "settings": {
+  "frame_width": 1280,
+  "euro_min_cutoff": 1.2,
+  "euro_beta": 0.01,
+  "ema_weight": 0.5,
+  "hold_frames": 6,
+  "still_video": "still",
+  "lag_video": "slow_move"
+ }
+}
