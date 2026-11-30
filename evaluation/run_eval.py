@@ -6,7 +6,6 @@ Run:  python evaluation/run_eval.py              (uses cached detections when av
 
 What it measures (all on the recorded test videos, at the main program's FRAME_WIDTH):
   Detection rate   share of frames where MediaPipe finds both hands (per scenario)
-  Accuracy         fingertip error in pixels and polygon IoU against the clicked ground truth
   Jitter           RMS of the fingertip positions around their local average while the hands
                    are held still (scenario "still")
   Lag              how many milliseconds the smoothed corners trail the raw detections while
@@ -15,9 +14,8 @@ What it measures (all on the recorded test videos, at the main program's FRAME_W
 Smoothing methods compared: Raw (no smoothing), EMA (the earlier fixed-weight moving average,
 weight 0.5) and the One Euro filter with the main program's settings.
 
-Outputs in evaluation/results/: summary.md, metrics.json and four figures (fig_*.png).
+Outputs in evaluation/results/: summary.md, metrics.json and three figures (fig_*.png).
 """
-import itertools
 import json
 import os
 import sys
@@ -26,8 +24,7 @@ import time
 import cv2
 import numpy as np
 
-from common import (CACHE_DIR, RES_DIR, SCENARIO_NAMES, annotation_frames, available_videos, hr,
-                    load_annotations, load_times, video_path)
+from common import CACHE_DIR, RES_DIR, available_videos, hr, load_times, video_path
 
 EMA_DEFAULT = 0.5                                   # weight of the old fixed moving average
 EMA_SWEEP = [0.1, 0.2, 0.3, 0.5, 0.7, 0.85]
@@ -35,7 +32,6 @@ EURO_SWEEP = [0.3, 0.6, 1.2, 2.4, 4.8]              # min_cutoff values (beta ke
 JITTER_WINDOW = 15                                  # frames in the local average used for jitter
 STILL_SPEED = 5.0                                   # px/frame: slower than this counts as "held still"
 MAX_LAG = 15                                        # frames searched when estimating lag
-GOOD_ERR = 10.0                                     # "accurate" threshold for a fingertip, pixels
 
 
 # ---------------------------------------------------------------------------
@@ -110,37 +106,6 @@ def run_tracker(d, params):
 # ---------------------------------------------------------------------------
 # 3. Metrics
 # ---------------------------------------------------------------------------
-def align_gt(pred, gt):
-    """Reorder the 4 clicked points to match the predicted corners (clicks can be in any order)."""
-    best = min(itertools.permutations(range(4)), key=lambda p: np.linalg.norm(pred - gt[list(p)], axis=1).sum())
-    return gt[list(best)]
-
-
-def polygon_iou(a, b, size):
-    W, H = size
-    ma, mb = np.zeros((H, W), np.uint8), np.zeros((H, W), np.uint8)
-    cv2.fillPoly(ma, [np.round(a).astype(np.int32)], 1)
-    cv2.fillPoly(mb, [np.round(b).astype(np.int32)], 1)
-    union = np.count_nonzero(ma | mb)
-    return np.count_nonzero(ma & mb) / union if union else np.nan
-
-
-def accuracy(name, d, pts, vis):
-    ann = load_annotations(name)
-    frames = [i for i in annotation_frames(len(pts)) if i in ann and ann[i] is not None]
-    errs, ious, missed = [], [], 0
-    for i in frames:
-        if np.isnan(pts[i]).any():
-            missed += 1
-            continue
-        gt = align_gt(pts[i], ann[i])
-        errs.extend(np.linalg.norm(pts[i] - gt, axis=1))
-        q = hr.order_quad(pts[i])
-        order = [int(np.where((pts[i] == r).all(axis=1))[0][0]) for r in q]
-        ious.append(polygon_iou(q, gt[order], d["size"]))
-    return dict(n_gt=len(frames), missed=missed, errors=np.array(errs), ious=np.array(ious))
-
-
 def segments(mask, min_len):
     """(start, end) index ranges where mask is True for at least min_len frames in a row"""
     out, start = [], None
@@ -344,21 +309,14 @@ def main():
     dets = {n: detect_video(n, redetect) for n in names}
     fps = {n: 1.0 / float(np.median(np.diff(dets[n]["t"]))) for n in names}
 
-    print("2/4 Tracking and accuracy ...")
+    print("2/4 Tracking ...")
     tracks, per = {}, {}
     for n in names:
         tracks[n] = {m: run_tracker(dets[n], p) for m, p in methods_for(fps[n]).items()}
         per[n] = {"detect_rate": float(np.mean(dets[n]["valid"])), "frames": int(len(dets[n]["valid"])),
                   "fps": fps[n]}
         for m, (pts, vis) in tracks[n].items():
-            acc = accuracy(n, dets[n], pts, vis)
-            e = acc["errors"]
-            per[n][m] = dict(shown_rate=float(np.mean(~np.isnan(pts).any(axis=(1, 2)))),
-                             n_gt=acc["n_gt"], missed=acc["missed"],
-                             err_mean=float(e.mean()) if e.size else np.nan,
-                             err_median=float(np.median(e)) if e.size else np.nan,
-                             within_10px=float(np.mean(e <= GOOD_ERR)) if e.size else np.nan,
-                             iou=float(np.nanmean(acc["ious"])) if acc["ious"].size else np.nan)
+            per[n][m] = dict(shown_rate=float(np.mean(~np.isnan(pts).any(axis=(1, 2)))))
 
     print("3/4 Jitter / lag ...")
     still = "still" if "still" in names else None
@@ -396,8 +354,6 @@ def main():
         fig_tradeoff(sweep, chosen, os.path.join(RES_DIR, "fig_tradeoff.png"))
     fig_bars(names, np.array([per[n]["detect_rate"] * 100 for n in names]),
              "Both hands detected (% of frames)", "%", os.path.join(RES_DIR, "fig_detection.png"), xmax=115)
-    fig_bars(names, np.array([per[n]["One Euro"]["err_median"] for n in names]),
-             "Median fingertip error, One Euro (px)", " px", os.path.join(RES_DIR, "fig_error.png"), fmt="{:.1f}")
     stages = ["MediaPipe detection", "Tracking"] + [f"Filter: {k}" for k in spd["filter_ms"]]
     fig_bars(stages, np.array([spd["detect_ms"], spd["track_ms"], *spd["filter_ms"].values()]),
              "Time per frame (ms)", " ms", os.path.join(RES_DIR, "fig_speed.png"), fmt="{:.1f}")
@@ -422,26 +378,21 @@ def main():
     worst_filter = max(spd["filter_ms"].values()) if spd["filter_ms"] else 0
     fps_est = 1000 / (spd["detect_ms"] + spd["track_ms"] + worst_filter)
     fps_best = 1000 / (spd["detect_ms"] + spd["track_ms"] + min(spd["filter_ms"].values() or [0]))
-    all_err = {m: np.concatenate([np.atleast_1d(per[n][m]["err_median"]) for n in names]) for m in tracks[names[0]]}
     L = ["# Evaluation results", "",
          f"Videos: {', '.join(names)}  |  processing width {hr.FRAME_WIDTH}px  |  "
          f"One Euro min_cutoff={hr.EURO_MIN_CUTOFF}, beta={hr.EURO_BETA}", "",
          "## Per scenario (One Euro, the program's current setting)", "",
-         "| Scenario | Frames | Both hands detected | Frame shown | Annotated | Missed | Median error (px) | Mean error (px) | Tips within 10 px | IoU |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         "| Scenario | Frames | Both hands detected | Frame shown |",
+         "|---|---|---|---|"]
     for n in names:
         r = per[n]["One Euro"]
-        L.append(f"| {n} | {per[n]['frames']} | {per[n]['detect_rate']:.0%} | {r['shown_rate']:.0%} | {r['n_gt']} | "
-                 f"{r['missed']} | {nanfmt(r['err_median'])} | {nanfmt(r['err_mean'])} | "
-                 f"{nanfmt(r['within_10px'] * 100 if r['within_10px'] == r['within_10px'] else np.nan, '{:.0f}%')} | "
-                 f"{nanfmt(r['iou'], '{:.2f}')} |")
+        L.append(f"| {n} | {per[n]['frames']} | {per[n]['detect_rate']:.0%} | {r['shown_rate']:.0%} |")
     L += ["", "## Smoothing: jitter while still vs. lag while moving", "",
           f"Jitter measured on `{still}` ({still_frames} frames where the hands were really held still), "
           f"lag on `{lag_src}`.", "",
-          "| Method | Jitter (px RMS) | Lag (ms) | Median error, all videos (px) |", "|---|---|---|---|"]
+          "| Method | Jitter (px RMS) | Lag (ms) |", "|---|---|---|"]
     for m in ("Raw", "EMA", "One Euro"):
-        L.append(f"| {m} | {nanfmt(chosen[m]['jitter'], '{:.2f}')} | {nanfmt(chosen[m]['lag'], '{:.0f}')} | "
-                 f"{nanfmt(float(np.nanmedian(all_err[m])) if np.isfinite(all_err[m]).any() else np.nan)} |")
+        L.append(f"| {m} | {nanfmt(chosen[m]['jitter'], '{:.2f}')} | {nanfmt(chosen[m]['lag'], '{:.0f}')} |")
     L += ["", "## Speed (this computer)", "",
           f"- MediaPipe detection: {spd['detect_ms']:.1f} ms/frame",
           f"- Tracking (One Euro): {spd['track_ms']:.3f} ms/frame"]
@@ -453,7 +404,6 @@ def main():
           "", "## Figures", "",
           "- `fig_tradeoff.png`: jitter vs. lag for EMA and One Euro at several settings",
           "- `fig_detection.png`: share of frames with both hands detected, per scenario",
-          "- `fig_error.png`: median fingertip error per scenario",
           "- `fig_speed.png`: time per frame for each stage", ""]
     with open(os.path.join(RES_DIR, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))

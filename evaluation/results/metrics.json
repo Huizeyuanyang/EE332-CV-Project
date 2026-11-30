@@ -5,31 +5,13 @@
    "frames": 242,
    "fps": 30.1205,
    "Raw": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    },
    "EMA": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    },
    "One Euro": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    }
   },
   "slow_move": {
@@ -37,31 +19,13 @@
    "frames": 301,
    "fps": 29.967,
    "Raw": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    },
    "EMA": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    },
    "One Euro": {
-    "shown_rate": 1.0,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 1.0
    }
   },
   "fast_move": {
@@ -69,31 +33,13 @@
    "frames": 238,
    "fps": 29.976,
    "Raw": {
-    "shown_rate": 0.916,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.916
    },
    "EMA": {
-    "shown_rate": 0.916,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.916
    },
    "One Euro": {
-    "shown_rate": 0.916,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.916
    }
   },
   "rotate": {
@@ -101,31 +47,13 @@
    "frames": 300,
    "fps": 30.1841,
    "Raw": {
-    "shown_rate": 0.2733,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.2733
    },
    "EMA": {
-    "shown_rate": 0.2733,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.2733
    },
    "One Euro": {
-    "shown_rate": 0.2733,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.2733
    }
   },
   "near_far": {
@@ -133,31 +61,13 @@
    "frames": 300,
    "fps": 30.1568,
    "Raw": {
-    "shown_rate": 0.8433,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.8433
    },
    "EMA": {
-    "shown_rate": 0.8433,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.8433
    },
    "One Euro": {
-    "shown_rate": 0.8433,
-    "n_gt": 0,
-    "missed": 0,
-    "err_mean": null,
-    "err_median": null,
-    "within_10px": null,
-    "iou": null
+    "shown_rate": 0.8433
    }
   }
  },
@@ -238,12 +148,12 @@
  },
  "speed": {
   "detect_ms": 19.8161,
-  "track_ms": 0.0267,
+  "track_ms": 0.029,
   "filter_ms": {
-   "Invert": 3.5713,
-   "Hacker": 7.9299,
-   "Cyberpunk": 10.9234,
-   "Comic": 23.7625
+   "Invert": 4.0682,
+   "Hacker": 8.939,
+   "Cyberpunk": 14.1379,
+   "Comic": 28.7973
   },
   "frame_area": 0.0665,
   "n_filter_samples": 32

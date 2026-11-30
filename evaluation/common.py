@@ -17,7 +17,6 @@ sys.path.insert(0, ROOT)
 import hand_region_mp as hr          # noqa: E402  (needs ROOT on sys.path)
 
 VIDEO_DIR = os.path.join(ROOT, "videos", "eval")       # test recordings (not uploaded to GitHub)
-ANN_DIR = os.path.join(EVAL_DIR, "annotations")        # ground-truth fingertip clicks
 RES_DIR = os.path.join(EVAL_DIR, "results")            # metrics, tables, figures
 CACHE_DIR = os.path.join(RES_DIR, "cache")             # cached MediaPipe detections
 
@@ -32,9 +31,6 @@ SCENARIOS = [
 ]
 SCENARIO_NAMES = [s[0] for s in SCENARIOS]
 
-N_ANNOTATE = 20          # annotated frames per video
-SKIP_START = 15          # skip the first frames (hands still entering the view)
-
 
 def video_path(name):
     return os.path.join(VIDEO_DIR, f"{name}.mp4")
@@ -42,10 +38,6 @@ def video_path(name):
 
 def times_path(name):
     return os.path.join(VIDEO_DIR, f"{name}_times.json")
-
-
-def ann_path(name):
-    return os.path.join(ANN_DIR, f"{name}.json")
 
 
 def available_videos():
@@ -66,26 +58,3 @@ def load_times(name, n_frames, fps_fallback=30.0):
         if len(t) >= n_frames:
             return t[:n_frames] - t[0]
     return np.arange(n_frames) / fps_fallback
-
-
-def annotation_frames(n_frames):
-    """Which frames of a video get annotated: N_ANNOTATE frames spread evenly."""
-    lo = min(SKIP_START, max(n_frames - 1, 0))
-    return sorted(set(np.linspace(lo, n_frames - 1, N_ANNOTATE).round().astype(int).tolist()))
-
-
-def load_annotations(name):
-    """{frame index: 4x2 array, or None if the four fingertips were not all visible}"""
-    p = ann_path(name)
-    if not os.path.exists(p):
-        return {}
-    with open(p) as f:
-        raw = json.load(f)
-    return {int(k): (None if v is None else np.asarray(v, float)) for k, v in raw.items()}
-
-
-def save_annotations(name, ann):
-    os.makedirs(ANN_DIR, exist_ok=True)
-    out = {str(k): (None if v is None else np.asarray(v).round(1).tolist()) for k, v in sorted(ann.items())}
-    with open(ann_path(name), "w") as f:
-        json.dump(out, f, indent=1)

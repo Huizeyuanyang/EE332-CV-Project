@@ -26,3 +26,6 @@ desktop.ini
 
 # 评测时缓存的 MediaPipe 检测结果（可随时重新生成）
 evaluation/results/cache/
+
+# Google Slides link (kept local, not shared)
+presentation/Google Slides.txt
