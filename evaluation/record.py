@@ -2,7 +2,7 @@
 Step 1: record the test videos.
 
 Run:  python evaluation/record.py            (records every scenario in order)
-      python evaluation/record.py dim still  (re-records only these scenarios)
+      python evaluation/record.py still      (re-records only this scenario)
 
 For each scenario a live preview opens with an instruction at the top:
   SPACE  start (3-second countdown, then it records automatically)

@@ -17,17 +17,13 @@ sys.path.insert(0, ROOT)
 import hand_region_mp as hr          # noqa: E402  (needs ROOT on sys.path)
 
 VIDEO_DIR = os.path.join(ROOT, "videos", "eval")       # test recordings (not uploaded to GitHub)
-RES_DIR = os.path.join(EVAL_DIR, "results")            # metrics, tables, figures
+RES_DIR = os.path.join(EVAL_DIR, "results")            # metrics and summary table
 CACHE_DIR = os.path.join(RES_DIR, "cache")             # cached MediaPipe detections
 
 # Test scenarios: (name, seconds, what to do while recording)
 SCENARIOS = [
     ("still",     8, "Frame with both hands and hold them as still as you can"),
     ("slow_move", 10, "Keep the frame and move it slowly: left/right, up/down"),
-    ("fast_move", 8, "Keep the frame and move it quickly in different directions"),
-    ("rotate",    10, "Rotate the frame, tilt the hands, cross them into a bowtie"),
-    ("near_far",  10, "Move the frame slowly toward the camera, then away"),
-    ("dim",       10, "Dim the lights (turn some off), then move the frame slowly"),
 ]
 SCENARIO_NAMES = [s[0] for s in SCENARIOS]
 
@@ -41,12 +37,8 @@ def times_path(name):
 
 
 def available_videos():
-    """Scenario names whose video exists, in the order of SCENARIOS (plus any extra videos)."""
-    if not os.path.isdir(VIDEO_DIR):
-        return []
-    found = {os.path.splitext(f)[0] for f in os.listdir(VIDEO_DIR) if f.endswith(".mp4")}
-    ordered = [n for n in SCENARIO_NAMES if n in found]
-    return ordered + sorted(found - set(ordered))
+    """Scenario names whose video exists, in the order of SCENARIOS."""
+    return [n for n in SCENARIO_NAMES if os.path.exists(video_path(n))]
 
 
 def load_times(name, n_frames, fps_fallback=30.0):

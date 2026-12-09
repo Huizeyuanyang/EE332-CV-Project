@@ -4,8 +4,7 @@ Step 2: compute all metrics and figures.
 Run:  python evaluation/run_eval.py              (uses cached detections when available)
       python evaluation/run_eval.py --redetect   (re-run MediaPipe on every video)
 
-What it measures (all on the recorded test videos, at the main program's FRAME_WIDTH):
-  Detection rate   share of frames where MediaPipe finds both hands (per scenario)
+What it measures (on the recorded test videos, at the main program's FRAME_WIDTH):
   Jitter           RMS of the fingertip positions around their local average while the hands
                    are held still (scenario "still")
   Lag              how many milliseconds the smoothed corners trail the raw detections while
@@ -14,7 +13,7 @@ What it measures (all on the recorded test videos, at the main program's FRAME_W
 Smoothing methods compared: Raw (no smoothing), EMA (the earlier fixed-weight moving average,
 weight 0.5) and the One Euro filter with the main program's settings.
 
-Outputs in evaluation/results/: summary.md, metrics.json and three figures (fig_*.png).
+Outputs in evaluation/results/: summary.md and metrics.json.
 """
 import json
 import os
@@ -27,8 +26,6 @@ import numpy as np
 from common import CACHE_DIR, RES_DIR, available_videos, hr, load_times, video_path
 
 EMA_DEFAULT = 0.5                                   # weight of the old fixed moving average
-EMA_SWEEP = [0.1, 0.2, 0.3, 0.5, 0.7, 0.85]
-EURO_SWEEP = [0.3, 0.6, 1.2, 2.4, 4.8]              # min_cutoff values (beta kept at the program's value)
 JITTER_WINDOW = 15                                  # frames in the local average used for jitter
 STILL_SPEED = 5.0                                   # px/frame: slower than this counts as "held still"
 MAX_LAG = 15                                        # frames searched when estimating lag
@@ -210,11 +207,7 @@ def speed(names, dets, tracks):
             cap.release()
         if len(samples) >= 30:
             break
-    filt_ms, area = {}, []
-    for f, q in samples:
-        m = np.zeros(f.shape[:2], np.uint8)
-        cv2.fillPoly(m, [np.round(q).astype(np.int32)], 1)
-        area.append(m.mean())
+    filt_ms = {}
     for key, (fname, filt) in hr.FILTERS.items():
         times = []
         for f, q in samples:
@@ -222,76 +215,11 @@ def speed(names, dets, tracks):
             hr.apply_region_filter(f, q, filt, hr.FEATHER)
             times.append((time.perf_counter() - t0) * 1000)
         filt_ms[fname] = float(np.mean(times)) if times else np.nan
-    return dict(detect_ms=float(np.mean(det_ms)), track_ms=float(track_ms), filter_ms=filt_ms,
-                frame_area=float(np.mean(area)) if area else np.nan, n_filter_samples=len(samples))
+    return dict(detect_ms=float(np.mean(det_ms)), track_ms=float(track_ms), filter_ms=filt_ms)
 
 
 # ---------------------------------------------------------------------------
-# 5. Figures (matplotlib, light background, fixed categorical colors per method)
-# ---------------------------------------------------------------------------
-COLORS = {"One Euro": "#257de0", "EMA": "#f47230", "Raw": "#00b894"}
-TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
-
-
-def _style(ax, title, xlabel=None, ylabel=None):
-    ax.set_title(title, loc="left", fontsize=13, color=TEXT, pad=12)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_color("#bbbbbb")
-    ax.tick_params(colors=TEXT2, labelsize=10)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    if xlabel:
-        ax.set_xlabel(xlabel, color=TEXT2, fontsize=10)
-    if ylabel:
-        ax.set_ylabel(ylabel, color=TEXT2, fontsize=10)
-
-
-def fig_tradeoff(sweep, chosen, path):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7, 4.4), dpi=200)
-    for meth in ("EMA", "One Euro"):
-        pts = sorted(sweep[meth], key=lambda p: p["lag"])
-        ax.plot([p["lag"] for p in pts], [p["jitter"] for p in pts], "-o", color=COLORS[meth],
-                lw=2, ms=6, label=meth, zorder=3)
-    raw = chosen["Raw"]
-    ax.plot([raw["lag"]], [raw["jitter"]], "o", color=COLORS["Raw"], ms=8, label="Raw (no smoothing)", zorder=4)
-    for meth, note in (("EMA", "old setting (weight 0.5)"), ("One Euro", "current setting")):
-        p = chosen[meth]
-        ax.plot([p["lag"]], [p["jitter"]], "o", ms=12, mfc="none", mec=COLORS[meth], mew=2, zorder=5)
-        ax.annotate(f"{meth}: {note}", (p["lag"], p["jitter"]), xytext=(10, 8), textcoords="offset points",
-                    fontsize=9, color=TEXT)
-    _style(ax, "Jitter vs. lag: lower-left is better", "Lag while moving (ms)", "Jitter while still (px RMS)")
-    ax.set_xlim(left=0)
-    ax.set_ylim(bottom=0)
-    ax.legend(frameon=False, fontsize=9, labelcolor=TEXT)
-    fig.tight_layout()
-    fig.savefig(path, facecolor="white")
-    plt.close(fig)
-
-
-def fig_bars(labels, values, title, unit, path, fmt="{:.0f}", color=COLORS["One Euro"], xmax=None):
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7, 0.55 * len(labels) + 1.3), dpi=200)
-    y = np.arange(len(labels))[::-1]
-    vals = np.nan_to_num(values)
-    ax.barh(y, vals, height=0.55, color=color, zorder=3)
-    for yi, v, raw_v in zip(y, vals, values):
-        txt = "n/a" if np.isnan(raw_v) else fmt.format(raw_v) + unit
-        ax.text(v, yi, "  " + txt, va="center", fontsize=9, color=TEXT)
-    ax.set_yticks(y, labels)
-    _style(ax, title)
-    ax.grid(axis="y", visible=False)
-    ax.grid(axis="x", color=GRID, linewidth=0.8)
-    ax.set_xlim(0, xmax if xmax else max(vals.max(), 1e-6) * 1.25)
-    fig.tight_layout()
-    fig.savefig(path, facecolor="white")
-    plt.close(fig)
-
-
-# ---------------------------------------------------------------------------
-# 6. Main
+# 5. Main
 # ---------------------------------------------------------------------------
 def nanfmt(x, fmt="{:.1f}"):
     return "n/a" if x is None or (isinstance(x, float) and np.isnan(x)) else fmt.format(x)
@@ -300,8 +228,8 @@ def nanfmt(x, fmt="{:.1f}"):
 def main():
     redetect = "--redetect" in sys.argv
     names = available_videos()
-    if not names:
-        print("No videos in videos/eval. Record them first: python evaluation/record.py")
+    if names != ["still", "slow_move"]:
+        print("Both test videos (still, slow_move) are needed. Record them first: python evaluation/record.py")
         return
     os.makedirs(RES_DIR, exist_ok=True)
 
@@ -310,101 +238,56 @@ def main():
     fps = {n: 1.0 / float(np.median(np.diff(dets[n]["t"]))) for n in names}
 
     print("2/4 Tracking ...")
-    tracks, per = {}, {}
-    for n in names:
-        tracks[n] = {m: run_tracker(dets[n], p) for m, p in methods_for(fps[n]).items()}
-        per[n] = {"detect_rate": float(np.mean(dets[n]["valid"])), "frames": int(len(dets[n]["valid"])),
-                  "fps": fps[n]}
-        for m, (pts, vis) in tracks[n].items():
-            per[n][m] = dict(shown_rate=float(np.mean(~np.isnan(pts).any(axis=(1, 2)))))
+    tracks = {n: {m: run_tracker(dets[n], p) for m, p in methods_for(fps[n]).items()} for n in names}
 
-    print("3/4 Jitter / lag ...")
-    still = "still" if "still" in names else None
-    # lag needs smooth, continuous motion: slow_move first (fast motion blurs the hands, and the
-    # resulting detection jumps dominate the alignment)
-    moving = [n for n in ("slow_move", "fast_move") if n in names] or [n for n in names if n != "still"]
-    lag_src = moving[0] if moving else None
+    print("3/4 Jitter and lag ...")
+    keep = still_mask(dets["still"]["tips"], dets["still"]["valid"])
+    still_frames = int(keep.sum())
+    raw_pts, _ = tracks["slow_move"]["Raw"]
+    results = {}
+    for m in ("Raw", "EMA", "One Euro"):
+        pts, vis = tracks["still"][m]
+        j = jitter_rms(pts, vis, keep=keep)
+        pts, vis = tracks["slow_move"][m]
+        lg = lag_ms(raw_pts, pts, vis, dets["slow_move"]["t"])
+        results[m] = dict(jitter=j, lag=lg)
 
-    keep = still_mask(dets[still]["tips"], dets[still]["valid"]) if still else None
-    still_frames = int(keep.sum()) if still else 0
-
-    def jitter_lag(params_by_video):
-        j = jitter_rms(*run_tracker(dets[still], params_by_video(still)), keep=keep) if still else np.nan
-        if lag_src:
-            raw_pts, _ = tracks[lag_src]["Raw"]
-            pts, vis = run_tracker(dets[lag_src], params_by_video(lag_src))
-            lg = lag_ms(raw_pts, pts, vis, dets[lag_src]["t"])
-        else:
-            lg = np.nan
-        return dict(jitter=j, lag=lg)
-
-    chosen = {m: jitter_lag(lambda n, m=m: methods_for(fps[n])[m]) for m in ("Raw", "EMA", "One Euro")}
-    sweep = {
-        "EMA": [dict(param=a, **jitter_lag(lambda n, a=a: ema_params(a, fps[n]))) for a in EMA_SWEEP],
-        "One Euro": [dict(param=c, **jitter_lag(lambda n, c=c: dict(min_cutoff=c, beta=hr.EURO_BETA,
-                                                                       d_cutoff=hr.EURO_D_CUTOFF)))
-                     for c in EURO_SWEEP],
-    }
-
-    print("4/4 Speed and figures ...")
+    print("4/4 Speed ...")
     spd = speed(names, dets, tracks)
-
-    # ---- figures
-    if still and lag_src:
-        fig_tradeoff(sweep, chosen, os.path.join(RES_DIR, "fig_tradeoff.png"))
-    fig_bars(names, np.array([per[n]["detect_rate"] * 100 for n in names]),
-             "Both hands detected (% of frames)", "%", os.path.join(RES_DIR, "fig_detection.png"), xmax=115)
-    stages = ["MediaPipe detection", "Tracking"] + [f"Filter: {k}" for k in spd["filter_ms"]]
-    fig_bars(stages, np.array([spd["detect_ms"], spd["track_ms"], *spd["filter_ms"].values()]),
-             "Time per frame (ms)", " ms", os.path.join(RES_DIR, "fig_speed.png"), fmt="{:.1f}")
 
     # ---- metrics.json
     def clean(o):
         if isinstance(o, dict):
             return {k: clean(v) for k, v in o.items()}
-        if isinstance(o, list):
-            return [clean(v) for v in o]
         if isinstance(o, (float, np.floating)):
             return None if np.isnan(o) else round(float(o), 4)
         return o
-    metrics = dict(videos=per, jitter_lag=chosen, sweep=sweep, speed=spd,
+    metrics = dict(jitter_lag=results, speed=spd,
                    settings=dict(frame_width=hr.FRAME_WIDTH, euro_min_cutoff=hr.EURO_MIN_CUTOFF,
                                  euro_beta=hr.EURO_BETA, ema_weight=EMA_DEFAULT, hold_frames=hr.HOLD_FRAMES,
-                                 still_video=still, lag_video=lag_src))
+                                 still_frames_used=still_frames))
     with open(os.path.join(RES_DIR, "metrics.json"), "w") as f:
         json.dump(clean(metrics), f, indent=1)
 
     # ---- summary.md
-    worst_filter = max(spd["filter_ms"].values()) if spd["filter_ms"] else 0
-    fps_est = 1000 / (spd["detect_ms"] + spd["track_ms"] + worst_filter)
-    fps_best = 1000 / (spd["detect_ms"] + spd["track_ms"] + min(spd["filter_ms"].values() or [0]))
+    base = spd["detect_ms"] + spd["track_ms"]
+    fps_best = 1000 / (base + min(spd["filter_ms"].values()))
+    fps_worst = 1000 / (base + max(spd["filter_ms"].values()))
     L = ["# Evaluation results", "",
-         f"Videos: {', '.join(names)}  |  processing width {hr.FRAME_WIDTH}px  |  "
-         f"One Euro min_cutoff={hr.EURO_MIN_CUTOFF}, beta={hr.EURO_BETA}", "",
-         "## Per scenario (One Euro, the program's current setting)", "",
-         "| Scenario | Frames | Both hands detected | Frame shown |",
-         "|---|---|---|---|"]
-    for n in names:
-        r = per[n]["One Euro"]
-        L.append(f"| {n} | {per[n]['frames']} | {per[n]['detect_rate']:.0%} | {r['shown_rate']:.0%} |")
-    L += ["", "## Smoothing: jitter while still vs. lag while moving", "",
-          f"Jitter measured on `{still}` ({still_frames} frames where the hands were really held still), "
-          f"lag on `{lag_src}`.", "",
-          "| Method | Jitter (px RMS) | Lag (ms) |", "|---|---|---|"]
+         f"Processing width {hr.FRAME_WIDTH}px  |  One Euro min_cutoff={hr.EURO_MIN_CUTOFF}, beta={hr.EURO_BETA}"
+         f"  |  EMA weight {EMA_DEFAULT}", "",
+         "## Jitter and lag", "",
+         f"Jitter measured on `still` ({still_frames} frames where the hands were really held still), "
+         "lag on `slow_move`.", "",
+         "| Method | Jitter (px RMS) | Lag (ms) |", "|---|---|---|"]
     for m in ("Raw", "EMA", "One Euro"):
-        L.append(f"| {m} | {nanfmt(chosen[m]['jitter'], '{:.2f}')} | {nanfmt(chosen[m]['lag'], '{:.0f}')} |")
+        L.append(f"| {m} | {nanfmt(results[m]['jitter'], '{:.2f}')} | {nanfmt(results[m]['lag'], '{:.0f}')} |")
     L += ["", "## Speed (this computer)", "",
           f"- MediaPipe detection: {spd['detect_ms']:.1f} ms/frame",
           f"- Tracking (One Euro): {spd['track_ms']:.3f} ms/frame"]
     L += [f"- Filter {k}: {v:.1f} ms/frame" for k, v in spd["filter_ms"].items()]
-    L += [f"- Frame region covers {nanfmt(spd['frame_area'] * 100, '{:.0f}')}% of the image on average "
-          f"({spd['n_filter_samples']} sampled frames)",
-          f"- Estimated processing speed: about {fps_best:.0f} FPS with the fastest filter, "
-          f"{fps_est:.0f} FPS with the slowest (camera capture and display not included)",
-          "", "## Figures", "",
-          "- `fig_tradeoff.png`: jitter vs. lag for EMA and One Euro at several settings",
-          "- `fig_detection.png`: share of frames with both hands detected, per scenario",
-          "- `fig_speed.png`: time per frame for each stage", ""]
+    L += [f"- Estimated processing speed: about {fps_best:.0f} FPS with the fastest filter, "
+          f"{fps_worst:.0f} FPS with the slowest (camera capture and display not included)", ""]
     with open(os.path.join(RES_DIR, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
     print("\n".join(L))
