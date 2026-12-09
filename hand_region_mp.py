@@ -1,3 +1,12 @@
+"""
+Frame Shift: frame a region of the webcam image with two hands and restyle only that region.
+
+Pipeline per frame: MediaPipe hand landmarks -> thumb and index tips of both hands form a quad
+-> One Euro smoothing and tracking -> filter inside the quad (fancy_filters.py).
+
+Run: python hand_region_mp.py
+Keys: 1-4 switch filter, d toggle hand skeleton, r start/stop recording, q quit.
+"""
 import os
 import time
 import urllib.request
@@ -10,31 +19,33 @@ from fancy_filters import FILTERS, apply_region_filter, draw_outline
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-SOURCE = 0
-MIRROR = True
-FRAME_WIDTH = 1280
-EURO_MIN_CUTOFF = 1.2
-EURO_BETA = 0.01
+# --- Settings ---------------------------------------------------------------
+SOURCE = 0              # camera index or video path
+MIRROR = True           # flip horizontally like a mirror
+FRAME_WIDTH = 1280      # frames are resized to this width before processing
+EURO_MIN_CUTOFF = 1.2   # One Euro: lower = smoother when still
+EURO_BETA = 0.01        # One Euro: higher = less lag when moving
 EURO_D_CUTOFF = 1.0
-HOLD_FRAMES = 6
-FEATHER = 9
+HOLD_FRAMES = 6         # keep and fade the frame for this many frames after hands are lost
+FEATHER = 9             # Gaussian kernel size for the soft mask edge
 DRAW_OUTLINE = True
 OUTLINE_COLOR_A = (255, 0, 255)
 OUTLINE_COLOR_B = (255, 255, 0)
 OUTLINE_THICKNESS = 3
 OUTLINE_OFFSET = 3
-START_FILTER = 2
+START_FILTER = 2        # key of the filter used at start
 MIN_CONFIDENCE = 0.5
-ALLOW_CROSS = True
+ALLOW_CROSS = True      # allow a self-intersecting (bowtie) quad
 
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
              "hand_landmarker/float16/1/hand_landmarker.task")
 MODEL_PATH = os.path.join(HERE, "models", "hand_landmarker.task")
 
-THUMB_TIP, INDEX_TIP = 4, 8
+THUMB_TIP, INDEX_TIP = 4, 8     # MediaPipe landmark indices
 
 
 def ensure_model():
+    """Download the MediaPipe hand model on first run."""
     if not os.path.exists(MODEL_PATH):
         os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
         print("Downloading hand landmark model ...")
@@ -43,6 +54,8 @@ def ensure_model():
 
 
 class HandDetector:
+    """MediaPipe Hand Landmarker in VIDEO mode (reuses tracking between frames)."""
+
     def __init__(self):
         ensure_model()
         options = mp.tasks.vision.HandLandmarkerOptions(
@@ -57,9 +70,11 @@ class HandDetector:
         self.last_ts = -1
 
     def detect(self, frame_bgr):
+        """Return a list of (21, 2) landmark arrays in pixel coordinates."""
         h, w = frame_bgr.shape[:2]
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        # VIDEO mode needs strictly increasing timestamps
         ts = max(int(time.monotonic() * 1000), self.last_ts + 1)
         self.last_ts = ts
         result = self.landmarker.detect_for_video(image, ts)
@@ -70,6 +85,7 @@ class HandDetector:
 
 
 def get_tips(hands):
+    """Quad corners [A thumb, A index, B index, B thumb], hand A being the left one on screen."""
     if len(hands) < 2:
         return None
     a, b = sorted(hands[:2], key=lambda h: h[[THUMB_TIP, INDEX_TIP], 0].mean())
@@ -82,6 +98,7 @@ HAND_CONNECTIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 
 
 
 def draw_hands(img, hands):
+    """Debug overlay: hand skeleton, with the thumb and index tips in red."""
     for pts in hands:
         p = np.int32(pts)
         for a, b in HAND_CONNECTIONS:
@@ -92,6 +109,9 @@ def draw_hands(img, hands):
 
 
 class OneEuroFilter:
+    """One Euro filter (Casiez et al. 2012): a low-pass filter whose cutoff rises with speed,
+    so the output is steady when the hand is still and follows quickly when it moves."""
+
     def __init__(self, min_cutoff=1.0, beta=0.0, d_cutoff=1.0):
         self.min_cutoff = min_cutoff
         self.beta = beta
@@ -103,6 +123,7 @@ class OneEuroFilter:
 
     @staticmethod
     def _alpha(cutoff, dt):
+        # Smoothing factor of a first-order low-pass filter for this cutoff and time step
         tau = 1.0 / (2.0 * np.pi * cutoff)
         return 1.0 / (1.0 + tau / dt)
 
@@ -112,6 +133,7 @@ class OneEuroFilter:
             self.x_prev, self.dx_prev, self.t_prev = x, np.zeros_like(x), t
             return x.copy()
         dt = max(t - self.t_prev, 1e-6)
+        # Smoothed speed sets the cutoff for the position
         dx = (x - self.x_prev) / dt
         a_d = self._alpha(self.d_cutoff, dt)
         dx_hat = a_d * dx + (1 - a_d) * self.dx_prev
@@ -123,6 +145,12 @@ class OneEuroFilter:
 
 
 class TipTracker:
+    """Smooths the four corners over time and keeps each corner tied to the same fingertip.
+
+    update() returns (points, visibility). When detection drops, the last points are held for
+    `hold` frames while visibility fades to 0.
+    """
+
     def __init__(self, hold, **euro_kwargs):
         self.filter = OneEuroFilter(**euro_kwargs)
         self.hold = hold
@@ -145,9 +173,12 @@ class TipTracker:
             self.pts = self.filter(det, t)
             return self.pts, 1.0
 
+        # The hands are sorted left to right, so crossing them swaps A and B.
+        # Keep whichever order (normal or swapped) is closer to the last frame.
         best = min([(0, 1, 2, 3), (3, 2, 1, 0)],
                    key=lambda p: np.linalg.norm(self.pts - det[list(p)], axis=1).sum())
         det = det[list(best)]
+        # A large jump means a new pair of hands: restart smoothing instead of sliding over
         if np.linalg.norm(self.pts - det, axis=1).mean() > 0.25 * diag:
             self.filter.reset()
         self.pts = self.filter(det, t)
@@ -155,6 +186,7 @@ class TipTracker:
 
 
 def order_quad(pts):
+    """Keep the tracked order (a flipped hand gives a bowtie), or sort corners by angle."""
     if ALLOW_CROSS:
         return pts
     c = pts.mean(axis=0)
@@ -163,12 +195,15 @@ def order_quad(pts):
 
 
 class HandFrameMP:
+    """Detection, tracking and region filtering for one frame."""
+
     def __init__(self, detector=None):
         self.detector = detector or HandDetector()
         self.tracker = TipTracker(HOLD_FRAMES, min_cutoff=EURO_MIN_CUTOFF,
                                   beta=EURO_BETA, d_cutoff=EURO_D_CUTOFF)
 
     def process(self, frame, filt):
+        """Return (output frame, info with the detected hands and the quad or None)."""
         H, W = frame.shape[:2]
         hands = self.detector.detect(frame)
         pts, vis = self.tracker.update(get_tips(hands), np.hypot(W, H), time.perf_counter())
@@ -176,6 +211,7 @@ class HandFrameMP:
         out, quad = frame, None
         if pts is not None:
             quad = order_quad(pts)
+            # Ignore quads smaller than 0.5% of the image
             out, ok = apply_region_filter(frame, quad, filt, FEATHER, min_area=0.005 * H * W, visibility=vis)
             if ok:
                 if DRAW_OUTLINE and vis > 0.5:
@@ -213,6 +249,7 @@ def main():
         out, info = proc.process(frame, filt)
 
         now = time.time()
+        # HUD (on-screen text and skeleton) is drawn on a copy, so recordings stay clean
         fps = 0.9 * fps + 0.1 / max(now - t_last, 1e-6)
         t_last = now
         hud = out.copy()
