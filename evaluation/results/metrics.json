@@ -1,4 +1,31 @@
 {
+ "detection": {
+  "still": {
+   "frames": 242,
+   "detect_rate": 1.0,
+   "shown_rate": 1.0
+  },
+  "slow_move": {
+   "frames": 301,
+   "detect_rate": 1.0,
+   "shown_rate": 1.0
+  },
+  "fast_move": {
+   "frames": 238,
+   "detect_rate": 0.7857,
+   "shown_rate": 0.916
+  },
+  "rotate": {
+   "frames": 300,
+   "detect_rate": 0.1933,
+   "shown_rate": 0.2733
+  },
+  "near_far": {
+   "frames": 300,
+   "detect_rate": 0.8233,
+   "shown_rate": 0.8433
+  }
+ },
  "jitter_lag": {
   "Raw": {
    "jitter": 4.5367,

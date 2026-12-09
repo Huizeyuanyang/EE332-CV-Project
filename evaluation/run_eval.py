@@ -5,6 +5,8 @@ Run:  python evaluation/run_eval.py              (uses cached detections when av
       python evaluation/run_eval.py --redetect   (re-run MediaPipe on every video)
 
 What it measures (on the recorded test videos, at the main program's FRAME_WIDTH):
+  Detection rate   share of frames where MediaPipe finds both hands, and share of frames where
+                   the frame is shown (after hold-and-fade), per scenario
   Jitter           RMS of the fingertip positions around their local average while the hands
                    are held still (scenario "still")
   Lag              how many milliseconds the smoothed corners trail the raw detections while
@@ -13,7 +15,7 @@ What it measures (on the recorded test videos, at the main program's FRAME_WIDTH
 Smoothing methods compared: Raw (no smoothing), EMA (the earlier fixed-weight moving average,
 weight 0.5) and the One Euro filter with the main program's settings.
 
-Outputs in evaluation/results/: summary.md and metrics.json.
+Outputs in evaluation/results/: summary.md, metrics.json and fig_detection.png.
 """
 import json
 import os
@@ -219,7 +221,35 @@ def speed(names, dets, tracks):
 
 
 # ---------------------------------------------------------------------------
-# 5. Main
+# 5. Figure (matplotlib)
+# ---------------------------------------------------------------------------
+TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
+
+
+def fig_detection(labels, values, path):
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7, 0.55 * len(labels) + 1.3), dpi=200)
+    y = np.arange(len(labels))[::-1]
+    ax.barh(y, values, height=0.55, color="#257de0", zorder=3)
+    for yi, v in zip(y, values):
+        ax.text(v, yi, f"  {v:.0f}%", va="center", fontsize=9, color=TEXT)
+    ax.set_yticks(y, labels)
+    ax.set_title("Both hands detected (% of frames)", loc="left", fontsize=13, color=TEXT, pad=12)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color("#bbbbbb")
+    ax.tick_params(colors=TEXT2, labelsize=10)
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.set_xlim(0, 115)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# 6. Main
 # ---------------------------------------------------------------------------
 def nanfmt(x, fmt="{:.1f}"):
     return "n/a" if x is None or (isinstance(x, float) and np.isnan(x)) else fmt.format(x)
@@ -228,8 +258,8 @@ def nanfmt(x, fmt="{:.1f}"):
 def main():
     redetect = "--redetect" in sys.argv
     names = available_videos()
-    if names != ["still", "slow_move"]:
-        print("Both test videos (still, slow_move) are needed. Record them first: python evaluation/record.py")
+    if "still" not in names or "slow_move" not in names:
+        print("The test videos still and slow_move are needed. Record them first: python evaluation/record.py")
         return
     os.makedirs(RES_DIR, exist_ok=True)
 
@@ -239,6 +269,11 @@ def main():
 
     print("2/4 Tracking ...")
     tracks = {n: {m: run_tracker(dets[n], p) for m, p in methods_for(fps[n]).items()} for n in names}
+    per = {}
+    for n in names:
+        pts, _ = tracks[n]["One Euro"]
+        per[n] = dict(frames=int(len(dets[n]["valid"])), detect_rate=float(np.mean(dets[n]["valid"])),
+                      shown_rate=float(np.mean(~np.isnan(pts).any(axis=(1, 2)))))
 
     print("3/4 Jitter and lag ...")
     keep = still_mask(dets["still"]["tips"], dets["still"]["valid"])
@@ -252,8 +287,9 @@ def main():
         lg = lag_ms(raw_pts, pts, vis, dets["slow_move"]["t"])
         results[m] = dict(jitter=j, lag=lg)
 
-    print("4/4 Speed ...")
+    print("4/4 Speed and figure ...")
     spd = speed(names, dets, tracks)
+    fig_detection(names, [per[n]["detect_rate"] * 100 for n in names], os.path.join(RES_DIR, "fig_detection.png"))
 
     # ---- metrics.json
     def clean(o):
@@ -262,7 +298,7 @@ def main():
         if isinstance(o, (float, np.floating)):
             return None if np.isnan(o) else round(float(o), 4)
         return o
-    metrics = dict(jitter_lag=results, speed=spd,
+    metrics = dict(detection=per, jitter_lag=results, speed=spd,
                    settings=dict(frame_width=hr.FRAME_WIDTH, euro_min_cutoff=hr.EURO_MIN_CUTOFF,
                                  euro_beta=hr.EURO_BETA, ema_weight=EMA_DEFAULT, hold_frames=hr.HOLD_FRAMES,
                                  still_frames_used=still_frames))
@@ -276,7 +312,11 @@ def main():
     L = ["# Evaluation results", "",
          f"Processing width {hr.FRAME_WIDTH}px  |  One Euro min_cutoff={hr.EURO_MIN_CUTOFF}, beta={hr.EURO_BETA}"
          f"  |  EMA weight {EMA_DEFAULT}", "",
-         "## Jitter and lag", "",
+         "## Detection (One Euro, the program's current setting)", "",
+         "| Scenario | Frames | Both hands detected | Frame shown |", "|---|---|---|---|"]
+    for n in names:
+        L.append(f"| {n} | {per[n]['frames']} | {per[n]['detect_rate']:.0%} | {per[n]['shown_rate']:.0%} |")
+    L += ["", "## Jitter and lag", "",
          f"Jitter measured on `still` ({still_frames} frames where the hands were really held still), "
          "lag on `slow_move`.", "",
          "| Method | Jitter (px RMS) | Lag (ms) |", "|---|---|---|"]
@@ -287,7 +327,8 @@ def main():
           f"- Tracking (One Euro): {spd['track_ms']:.3f} ms/frame"]
     L += [f"- Filter {k}: {v:.1f} ms/frame" for k, v in spd["filter_ms"].items()]
     L += [f"- Estimated processing speed: about {fps_best:.0f} FPS with the fastest filter, "
-          f"{fps_worst:.0f} FPS with the slowest (camera capture and display not included)", ""]
+          f"{fps_worst:.0f} FPS with the slowest (camera capture and display not included)", "",
+          "## Figure", "", "- `fig_detection.png`: share of frames with both hands detected, per scenario", ""]
     with open(os.path.join(RES_DIR, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
     print("\n".join(L))

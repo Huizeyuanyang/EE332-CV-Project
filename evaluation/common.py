@@ -17,13 +17,16 @@ sys.path.insert(0, ROOT)
 import hand_region_mp as hr          # noqa: E402  (needs ROOT on sys.path)
 
 VIDEO_DIR = os.path.join(ROOT, "videos", "eval")       # test recordings (not uploaded to GitHub)
-RES_DIR = os.path.join(EVAL_DIR, "results")            # metrics and summary table
+RES_DIR = os.path.join(EVAL_DIR, "results")            # metrics, summary table and figure
 CACHE_DIR = os.path.join(RES_DIR, "cache")             # cached MediaPipe detections
 
 # Test scenarios: (name, seconds, what to do while recording)
 SCENARIOS = [
     ("still",     8, "Frame with both hands and hold them as still as you can"),
     ("slow_move", 10, "Keep the frame and move it slowly: left/right, up/down"),
+    ("fast_move", 8, "Keep the frame and move it quickly in different directions"),
+    ("rotate",    10, "Rotate the frame, tilt the hands, cross them into a bowtie"),
+    ("near_far",  10, "Move the frame slowly toward the camera, then away"),
 ]
 SCENARIO_NAMES = [s[0] for s in SCENARIOS]
 
