@@ -1,5 +1,5 @@
 """
-Step 3: compute all metrics and figures.
+Step 2: compute all metrics and figures.
 
 Run:  python evaluation/run_eval.py              (uses cached detections when available)
       python evaluation/run_eval.py --redetect   (re-run MediaPipe on every video)
