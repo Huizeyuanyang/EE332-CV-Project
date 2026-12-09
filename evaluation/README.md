@@ -1,58 +1,51 @@
-# 评测（Evaluation）
+# Evaluation
 
-评测"手和框"这部分（`hand_region_mp.py`）的效果：检测率、抖动、延迟和速度。
-这里的脚本只调用主程序的检测和跟踪代码，不会修改它。
+These scripts measure how well the hand and frame part (`hand_region_mp.py`) works: detection rate, jitter, lag and speed. They only call the detection and tracking code of the main program and do not change it.
 
-## 准备（只需一次）
-
-```
-pip install matplotlib
-```
-
-## 第一步：录测试视频（约 5 分钟）
+## Step 1: record the test videos (about 5 minutes)
 
 ```
 python evaluation/record.py
 ```
 
-会依次提示录 6 段视频，每段 8~10 秒。每段开始前按空格，倒数 3 秒后自动录：
+The script asks for 6 short videos, 8 to 10 seconds each. Press the space bar before each one, and recording starts after a 3-second countdown.
 
-| 场景 | 怎么做 |
+| Scenario | What to do |
 |---|---|
-| `still` | 两手比框，尽量保持不动（测抖动） |
-| `slow_move` | 比着框，慢慢上下左右移动（测延迟） |
-| `fast_move` | 比着框，快速往各个方向移动 |
-| `rotate` | 转动框、歪手，两手交叉形成蝴蝶结 |
-| `near_far` | 比着框，慢慢靠近镜头，再慢慢远离 |
-| `dim` | 关掉一部分灯，比着框慢慢移动（测暗光） |
+| `still` | Make the frame with both hands and hold them as still as possible (for jitter) |
+| `slow_move` | Keep the frame and move it slowly left, right, up and down (for lag) |
+| `fast_move` | Keep the frame and move it quickly in different directions |
+| `rotate` | Rotate the frame, tilt the hands, and cross them into a bowtie |
+| `near_far` | Move the frame slowly toward the camera, then away |
+| `dim` | Turn off some lights, then move the frame slowly |
 
-- 按 `s` 跳过当前场景，`q` 退出。
-- 某一段没录好，可以单独重录：`python evaluation/record.py still dim`
-- 视频存在 `videos/eval/`，不会上传到 GitHub。
+- Press `s` to skip a scenario and `q` to quit.
+- To record only some scenarios again: `python evaluation/record.py still dim`
+- The videos are saved to `videos/eval/` and are not uploaded to GitHub.
 
-## 第二步：自动分析（约 1~2 分钟）
+## Step 2: run the analysis (about 1 to 2 minutes)
 
 ```
 python evaluation/run_eval.py
 ```
 
-结果在 `evaluation/results/`：
+The results are saved to `evaluation/results/`:
 
-| 文件 | 内容 |
+| File | Content |
 |---|---|
-| `summary.md` | 所有数字的汇总表，可以直接抄进 PPT 和报告 |
-| `fig_tradeoff.png` | 抖动 vs 延迟：指数平滑（EMA）和 One Euro 在不同参数下的对比，左下角最好 |
-| `fig_detection.png` | 各场景下两只手都被检测到的帧占比 |
-| `fig_speed.png` | 每一步每帧的耗时：检测、跟踪、四个滤镜 |
-| `metrics.json` | 所有数字的原始数据 |
+| `summary.md` | Tables with all the results |
+| `fig_tradeoff.png` | Jitter vs. lag for EMA and the One Euro filter at several settings (lower-left is better) |
+| `fig_detection.png` | Share of frames in which both hands are detected, for each scenario |
+| `fig_speed.png` | Time per frame for each stage: detection, tracking and the four filters |
+| `metrics.json` | All the raw numbers |
 
-MediaPipe 的检测结果会缓存起来，重复运行很快。重录了视频会自动重新检测；想强制重新检测，加 `--redetect`。
+The MediaPipe detection results are cached, so running the analysis again is fast. If a video is recorded again, it is detected again automatically. To force a new detection on every video, add `--redetect`.
 
-## 各项指标的含义
+## Metrics
 
-- **检测率**：两只手都被检测到的帧占比。
-- **框显示率**：最终画面上有框的帧占比。手短暂丢失时程序会沿用上一帧，所以一般比检测率高。
-- **抖动**：手不动时，框角围绕自身短时平均位置（0.5 秒）的晃动幅度（像素 RMS），在 `still` 视频上测。
-- **延迟**：手移动时，平滑后的框角比原始检测结果晚多少毫秒，在 `slow_move` 视频上测。
-- **三种平滑方法**：Raw（不平滑）、EMA（原来的固定权重平滑，权重 0.5）、One Euro（现在用的）。
-- **速度**：每帧耗时，是在你自己的电脑上测的。估算的帧率不包括摄像头读取和画面显示，实际运行时会略低一点。
+- **Detection rate**: share of frames in which both hands are detected.
+- **Frame shown**: share of frames in which the frame is drawn in the output. It is usually higher than the detection rate, because the last frame is held for a short time when a hand is lost.
+- **Jitter**: how much the corners move around their short-time (0.5 s) average position while the hands are still, in pixels (RMS). Measured on the `still` video.
+- **Lag**: how many milliseconds the smoothed corners fall behind the raw corners while the hands move. Measured on the `slow_move` video.
+- **Smoothing methods**: Raw (no smoothing), EMA (fixed weight 0.5, used in our first version) and One Euro (used in the final version).
+- **Speed**: time per frame on the computer that runs the script. The estimated frame rate does not include camera capture and display, so the real frame rate is a little lower.
