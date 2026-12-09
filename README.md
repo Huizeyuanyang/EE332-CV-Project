@@ -14,8 +14,7 @@ Project/
 ├── models/               # MediaPipe hand model (downloaded automatically on the first run)
 ├── videos/               # optional test videos (set SOURCE to a video path to use one)
 ├── output/               # videos recorded with the r key (created automatically)
-├── evaluation/           # scripts that measure jitter, lag and speed (see evaluation/README.md)
-└── presentation/         # slides and scripts for the presentations
+└── evaluation/           # scripts that measure jitter, lag and speed (see evaluation/README.md)
 ```
 
 ## Installation
